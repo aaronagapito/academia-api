@@ -1,8 +1,8 @@
 # Academia API
 
-API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes e será expandido, em etapas, para aulas, agendamentos, vendas e controle financeiro.
+API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades e a grade de aulas, e será expandido, em etapas, para agendamentos, vendas e controle financeiro.
 
-**Status:** em desenvolvimento. A Etapa 1 (gestão de clientes) está concluída. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
+**Status:** em desenvolvimento. As Etapas 1 (gestão de clientes) e 2 (salas e aulas) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
 
 ---
 
@@ -59,7 +59,8 @@ src/main/java/br/com/aaron/academia
 ├── repository    Realiza o acesso ao banco de dados
 ├── model         Entidades mapeadas para tabelas
 ├── dto           Objetos de entrada e saída da API
-└── exception     Exceções da aplicação e tratamento centralizado de erros
+├── exception     Exceções da aplicação e tratamento centralizado de erros
+└── config        Carga de dados de demonstração na inicialização
 ```
 
 O fluxo de uma requisição é o seguinte:
@@ -84,6 +85,28 @@ O controller valida o formato dos dados recebidos e delega o processamento ao se
 | `plano` | Enum | Forma de cobrança: `DIARIA` ou `MENSAL` (obrigatório) |
 | `ativo` | Boolean | Indica se o cliente está ativo no sistema |
 
+### Sala
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | Long | Identificador da sala |
+| `tipo` | Enum | Modalidade: `SPINNING`, `MUSCULACAO`, `FIT_DANCE` ou `PILATES` (único) |
+| `nome` | String | Nome de exibição |
+| `capacidade` | Integer | Número máximo de alunos por aula |
+
+### Aula
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | Long | Identificador gerado automaticamente pelo banco |
+| `sala` | Sala | Sala em que a aula acontece (relacionamento muitos-para-um) |
+| `dataHoraInicio` | LocalDateTime | Data e horário de início |
+| `duracaoMinutos` | Integer | Duração, entre 30 e 180 minutos |
+| `instrutor` | String | Nome do instrutor responsável |
+| `ativa` | Boolean | Indica se a aula está mantida ou foi cancelada |
+
+Relacionamento: uma sala possui várias aulas, e cada aula pertence a uma única sala.
+
 ## Regras de negócio
 
 | Código | Regra |
@@ -92,6 +115,12 @@ O controller valida o formato dos dados recebidos e delega o processamento ao se
 | RN02 | Nome, CPF e plano são obrigatórios. O CPF deve conter exatamente 11 dígitos numéricos e o e-mail, quando informado, deve ter formato válido. |
 | RN03 | A exclusão de um cliente é lógica: o registro é marcado como inativo e preservado no banco, para não comprometer o histórico de agendamentos e pagamentos. |
 | RN04 | A listagem retorna apenas clientes ativos, em ordem alfabética. |
+| RN05 | A academia possui quatro salas fixas, criadas na inicialização. Não é possível cadastrar ou remover salas pela API, apenas ajustar a capacidade (entre 1 e 100 pessoas). |
+| RN06 | Uma aula só pode ser marcada para uma data futura e deve durar entre 30 e 180 minutos. |
+| RN07 | Uma sala não pode ter duas aulas com horários sobrepostos. A verificação considera o intervalo completo de cada aula (início e término), e não apenas o horário de início. |
+| RN08 | Aulas que já começaram não podem ser alteradas nem canceladas. |
+| RN09 | O cancelamento de uma aula é lógico: o registro é mantido e deixa de aparecer na grade. |
+| RN10 | As vagas de uma aula correspondem à capacidade da sala. A partir da Etapa 3, serão descontadas pelos agendamentos confirmados. |
 
 ## Endpoints
 
@@ -104,6 +133,16 @@ URL base: `http://localhost:8080`
 | `POST` | `/clientes` | Cadastra um novo cliente | `201`, `400` |
 | `PUT` | `/clientes/{id}` | Atualiza os dados de um cliente | `200`, `400`, `404` |
 | `DELETE` | `/clientes/{id}` | Desativa um cliente | `204`, `404` |
+| `GET` | `/salas` | Lista as quatro salas | `200` |
+| `GET` | `/salas/{id}` | Retorna uma sala | `200`, `404` |
+| `PATCH` | `/salas/{id}/capacidade` | Altera a capacidade de uma sala | `200`, `400`, `404` |
+| `GET` | `/aulas` | Lista a grade de aulas dos próximos sete dias | `200` |
+| `GET` | `/aulas?data=AAAA-MM-DD` | Lista as aulas de um dia | `200`, `400` |
+| `GET` | `/aulas?salaId={id}` | Lista as aulas de uma sala (pode ser combinado com `data`) | `200`, `404` |
+| `GET` | `/aulas/{id}` | Retorna uma aula | `200`, `404` |
+| `POST` | `/aulas` | Marca uma nova aula | `201`, `400`, `404` |
+| `PUT` | `/aulas/{id}` | Altera uma aula | `200`, `400`, `404` |
+| `DELETE` | `/aulas/{id}` | Cancela uma aula | `204`, `400`, `404` |
 
 ### Exemplo: cadastro de cliente
 
@@ -133,6 +172,32 @@ Resposta (`201 Created`):
   "email": "diego@email.com",
   "plano": "DIARIA",
   "ativo": true
+}
+```
+
+### Exemplo: tentativa de marcar aula em horário ocupado
+
+Requisição:
+
+```http
+POST /aulas
+Content-Type: application/json
+
+{
+  "salaId": 3,
+  "dataHoraInicio": "2026-12-20T10:30:00",
+  "duracaoMinutos": 60,
+  "instrutor": "Outro Instrutor"
+}
+```
+
+Resposta (`400 Bad Request`), considerando que já existe uma aula das 10h00 às 11h00 na mesma sala:
+
+```json
+{
+  "dataHora": "2026-12-18T09:15:02.417",
+  "status": 400,
+  "mensagem": "A sala Fit Dance já tem uma aula de 20/12/2026 10:00 até 20/12/2026 11:00"
 }
 ```
 
@@ -180,6 +245,10 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Injeção de dependências por construtor.** As dependências são recebidas pelo construtor, o que deixa explícito o que cada classe utiliza e facilita a substituição por objetos simulados em testes.
 
+**Verificação de conflito de horário.** Para identificar sobreposição, o sistema busca apenas as aulas da mesma sala que começam até 180 minutos (duração máxima permitida) antes do novo horário, e então compara os intervalos. Dois intervalos se sobrepõem quando um começa antes de o outro terminar. Assim, a consulta ao banco é limitada, e a regra fica concentrada em um método da própria entidade (`Aula.temConflitoCom`).
+
+**Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
+
 **Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
 
 ## Como executar
@@ -198,11 +267,13 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega três clientes fictícios para fins de demonstração.
+Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas e quatro aulas marcadas para o dia seguinte.
 
 | Recurso | Endereço |
 |---|---|
 | Listagem de clientes | http://localhost:8080/clientes |
+| Salas | http://localhost:8080/salas |
+| Grade de aulas | http://localhost:8080/aulas |
 | Console do banco H2 | http://localhost:8080/h2-console |
 
 Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuário `sa` e a senha em branco.
@@ -212,7 +283,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | Etapa | Escopo | Situação |
 |---|---|---|
 | 1 | Gestão de clientes, com validação e tratamento de erros | Concluída |
-| 2 | Salas e aulas: quatro salas fixas, grade de horários e controle de vagas | Planejada |
+| 2 | Salas e aulas: quatro salas fixas, grade de horários e prevenção de conflitos | Concluída |
 | 3 | Agendamentos: reserva preliminar, confirmação e cancelamento com regras de reembolso | Planejada |
 | 4 | Lanchonete e loja: cadastro de produtos, controle de estoque e registro de vendas | Planejada |
 | 5 | Financeiro: receitas, despesas e balanço mensal | Planejada |

@@ -46,3 +46,70 @@ DELETE http://localhost:8080/clientes/3
 
 ### Buscar cliente que não existe (deve responder 404)
 GET http://localhost:8080/clientes/999
+
+### =========================== SALAS ===========================
+
+### Listar as 4 salas
+GET http://localhost:8080/salas
+
+### Buscar uma sala
+GET http://localhost:8080/salas/4
+
+### Alterar a capacidade da sala de Pilates
+PATCH http://localhost:8080/salas/4/capacidade
+Content-Type: application/json
+
+{
+  "capacidade": 12
+}
+
+### =========================== AULAS ===========================
+### Troque as datas abaixo por datas futuras antes de enviar.
+
+### Grade de aulas dos próximos 7 dias
+GET http://localhost:8080/aulas
+
+### Aulas de um dia específico
+GET http://localhost:8080/aulas?data=2026-12-20
+
+### Aulas de uma sala (4 = Pilates)
+GET http://localhost:8080/aulas?salaId=4
+
+### Buscar uma aula
+GET http://localhost:8080/aulas/1
+
+### Marcar uma aula
+POST http://localhost:8080/aulas
+Content-Type: application/json
+
+{
+  "salaId": 3,
+  "dataHoraInicio": "2026-12-20T10:00:00",
+  "duracaoMinutos": 60,
+  "instrutor": "Paula Reis"
+}
+
+### Marcar uma aula com conflito de horário (deve responder 400)
+POST http://localhost:8080/aulas
+Content-Type: application/json
+
+{
+  "salaId": 3,
+  "dataHoraInicio": "2026-12-20T10:30:00",
+  "duracaoMinutos": 60,
+  "instrutor": "Outro Instrutor"
+}
+
+### Alterar uma aula
+PUT http://localhost:8080/aulas/1
+Content-Type: application/json
+
+{
+  "salaId": 4,
+  "dataHoraInicio": "2026-12-20T07:30:00",
+  "duracaoMinutos": 50,
+  "instrutor": "Júlia Rocha"
+}
+
+### Cancelar uma aula
+DELETE http://localhost:8080/aulas/2
