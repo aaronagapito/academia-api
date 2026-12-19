@@ -17,9 +17,10 @@ API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 
 7. [Endpoints](#endpoints)
 8. [Tratamento de erros](#tratamento-de-erros)
 9. [Decisões técnicas](#decisões-técnicas)
-10. [Como executar](#como-executar)
-11. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
-12. [Autor](#autor)
+10. [Testes automatizados](#testes-automatizados)
+11. [Como executar](#como-executar)
+12. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
+13. [Autor](#autor)
 
 ---
 
@@ -46,6 +47,7 @@ Este projeto é a evolução de um sistema desenvolvido na disciplina de Program
 | Persistência | JPA / Hibernate |
 | Banco de dados | H2 em memória (ambiente de desenvolvimento) |
 | Documentação | springdoc-openapi (OpenAPI 3 e Swagger UI) |
+| Testes | JUnit 5, AssertJ, MockMvc |
 | Build e dependências | Maven, com Maven Wrapper incluído no repositório |
 | Versionamento | Git e GitHub |
 
@@ -487,9 +489,30 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Documentação gerada a partir do código.** A especificação OpenAPI é produzida pelo springdoc com base nos controllers, nos DTOs e nas anotações de validação. Cada controller recebe um `@Tag` e cada endpoint um `@Operation`, de modo que a documentação permanece sincronizada com a implementação, sem um arquivo separado para manter.
 
+**Testes em duas camadas.** As regras de negócio que vivem nas entidades são testadas isoladamente, o que torna esses testes rápidos e precisos. Os testes de integração percorrem o caminho completo de uma requisição (controller, service, repository e banco) e confirmam o comportamento observado por quem consome a API.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
+
+## Testes automatizados
+
+O projeto possui 53 testes, organizados em dois níveis:
+
+| Nível | Classes | O que verificam |
+|---|---|---|
+| Unidade | `AgendamentoTest`, `AulaTest`, `ProdutoTest`, `VendaTest` | As regras implementadas nas entidades, sem Spring e sem banco: cálculo de reembolso (incluindo o limite exato de 3 dias), transições de status, sobreposição de horários, controle de estoque e preço congelado na venda. |
+| Integração | `ClienteApiTest`, `AulaApiTest`, `AgendamentoApiTest`, `VendaApiTest`, `FinanceiroApiTest` | Os endpoints com a aplicação completa e o banco H2, por meio do MockMvc: códigos HTTP, mensagens de erro, validações, atomicidade da venda e reflexo das operações no balanço mensal. |
+
+Os testes de integração criam os próprios dados (clientes com CPF único e aulas em dias distintos), de modo que cada teste é independente da ordem de execução e dos demais.
+
+```bash
+# Windows
+mvnw.cmd test
+
+# Linux / macOS
+./mvnw test
+```
 
 ## Como executar
 
@@ -533,7 +556,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 4 | Lanchonete e loja: cadastro de produtos, controle de estoque, alerta de reposição e registro de vendas | Concluída |
 | 5 | Financeiro: despesas, mensalidades, pendências de pagamento e balanço mensal | Concluída |
 | 6.1 | Documentação interativa da API com Swagger/OpenAPI | Concluída |
-| 6.2 | Testes automatizados das regras de negócio e dos endpoints | Planejada |
+| 6.2 | Testes automatizados das regras de negócio e dos endpoints | Concluída |
 | 6.3 | Integração contínua com GitHub Actions | Planejada |
 | 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Planejada |
 | 6.5 | Banco PostgreSQL com versionamento de esquema | Planejada |
