@@ -4,6 +4,8 @@ import br.com.aaron.academia.dto.AulaRequest;
 import br.com.aaron.academia.dto.AulaResponse;
 import br.com.aaron.academia.service.AulaService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,6 +31,7 @@ import java.util.List;
  * PUT    /aulas/{id}                     -> altera uma aula
  * DELETE /aulas/{id}                     -> cancela uma aula
  */
+@Tag(name = "Aulas", description = "Grade de aulas e controle de conflito de horário")
 @RestController
 @RequestMapping("/aulas")
 public class AulaController {
@@ -39,6 +42,7 @@ public class AulaController {
         this.service = service;
     }
 
+    @Operation(summary = "Lista a grade de aulas (próximos 7 dias, ou por dia e sala)")
     @GetMapping
     public List<AulaResponse> listar(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
@@ -46,22 +50,26 @@ public class AulaController {
         return service.listar(data, salaId);
     }
 
+    @Operation(summary = "Busca uma aula pelo id")
     @GetMapping("/{id}")
     public AulaResponse buscar(@PathVariable Long id) {
         return service.buscarPorId(id);
     }
 
+    @Operation(summary = "Marca uma aula")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AulaResponse cadastrar(@RequestBody @Valid AulaRequest dados) {
         return service.cadastrar(dados);
     }
 
+    @Operation(summary = "Altera uma aula")
     @PutMapping("/{id}")
     public AulaResponse atualizar(@PathVariable Long id, @RequestBody @Valid AulaRequest dados) {
         return service.atualizar(id, dados);
     }
 
+    @Operation(summary = "Cancela uma aula e os agendamentos dela")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancelar(@PathVariable Long id) {

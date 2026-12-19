@@ -2,7 +2,7 @@
 
 API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas, os agendamentos, as vendas da lanchonete e da loja e o controle financeiro, com balanço mensal.
 
-**Status:** em desenvolvimento. As Etapas 1 a 5 (clientes, salas e aulas, agendamentos, lanchonete e loja, e financeiro) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
+**Status:** em desenvolvimento. As funcionalidades de negócio (Etapas 1 a 5) estão concluídas, e a Etapa 6 (infraestrutura e qualidade) está em andamento. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
 
 ---
 
@@ -45,6 +45,7 @@ Este projeto é a evolução de um sistema desenvolvido na disciplina de Program
 | Framework | Spring Boot (Spring Web MVC, Spring Data JPA, Bean Validation) |
 | Persistência | JPA / Hibernate |
 | Banco de dados | H2 em memória (ambiente de desenvolvimento) |
+| Documentação | springdoc-openapi (OpenAPI 3 e Swagger UI) |
 | Build e dependências | Maven, com Maven Wrapper incluído no repositório |
 | Versionamento | Git e GitHub |
 
@@ -220,6 +221,8 @@ Produto 1 ──── N ItemVenda N ──────────── 1 Vend
 ## Endpoints
 
 URL base: `http://localhost:8080`
+
+A documentação interativa, gerada automaticamente a partir do código, fica disponível em **http://localhost:8080/swagger-ui.html** com a aplicação em execução. Nela é possível consultar todos os endpoints, os formatos de entrada e saída e executar requisições diretamente pelo navegador. A especificação OpenAPI em JSON está em `http://localhost:8080/v3/api-docs`.
 
 | Método | Rota | Descrição | Respostas |
 |---|---|---|---|
@@ -482,6 +485,8 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Fechamento de mês.** A restrição de alterar apenas lançamentos do mês corrente simula o fechamento contábil, comum em sistemas financeiros: números já reportados não mudam retroativamente.
 
+**Documentação gerada a partir do código.** A especificação OpenAPI é produzida pelo springdoc com base nos controllers, nos DTOs e nas anotações de validação. Cada controller recebe um `@Tag` e cada endpoint um `@Operation`, de modo que a documentação permanece sincronizada com a implementação, sem um arquivo separado para manter.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
@@ -513,6 +518,7 @@ Após a inicialização, a API estará disponível em `http://localhost:8080`. A
 | Produtos | http://localhost:8080/produtos |
 | Vendas | http://localhost:8080/vendas |
 | Balanço do mês | http://localhost:8080/balanco |
+| Documentação Swagger | http://localhost:8080/swagger-ui.html |
 | Console do banco H2 | http://localhost:8080/h2-console |
 
 Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuário `sa` e a senha em branco.
@@ -526,7 +532,12 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 3 | Agendamentos: reserva preliminar, confirmação com pagamento, controle de vagas e cancelamento com reembolso | Concluída |
 | 4 | Lanchonete e loja: cadastro de produtos, controle de estoque, alerta de reposição e registro de vendas | Concluída |
 | 5 | Financeiro: despesas, mensalidades, pendências de pagamento e balanço mensal | Concluída |
-| 6 | Infraestrutura e segurança: PostgreSQL, Docker, testes automatizados, documentação com Swagger/OpenAPI e autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Planejada |
+| 6.1 | Documentação interativa da API com Swagger/OpenAPI | Concluída |
+| 6.2 | Testes automatizados das regras de negócio e dos endpoints | Planejada |
+| 6.3 | Integração contínua com GitHub Actions | Planejada |
+| 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Planejada |
+| 6.5 | Banco PostgreSQL com versionamento de esquema | Planejada |
+| 6.6 | Empacotamento com Docker | Planejada |
 | 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades | Planejada |
 
 ## Autor

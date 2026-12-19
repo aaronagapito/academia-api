@@ -5,6 +5,8 @@ import br.com.aaron.academia.dto.LancamentoResponse;
 import br.com.aaron.academia.model.TipoLancamento;
 import br.com.aaron.academia.service.LancamentoService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,6 +28,7 @@ import java.util.List;
  * POST   /lancamentos                         -> registra despesa ou outra receita
  * DELETE /lancamentos/{id}                    -> exclui lançamento do mês atual
  */
+@Tag(name = "Lançamentos", description = "Despesas e outras receitas")
 @RestController
 @RequestMapping("/lancamentos")
 public class LancamentoController {
@@ -36,6 +39,7 @@ public class LancamentoController {
         this.service = service;
     }
 
+    @Operation(summary = "Lista os lançamentos de um mês")
     @GetMapping
     public List<LancamentoResponse> listar(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth mes,
@@ -46,12 +50,14 @@ public class LancamentoController {
         return service.listar(mes, tipo);
     }
 
+    @Operation(summary = "Registra uma despesa ou outra receita")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LancamentoResponse lancar(@RequestBody @Valid LancamentoRequest dados) {
         return service.lancar(dados);
     }
 
+    @Operation(summary = "Exclui um lançamento do mês atual")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable Long id) {

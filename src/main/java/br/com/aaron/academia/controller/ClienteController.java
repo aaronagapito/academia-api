@@ -4,6 +4,8 @@ import br.com.aaron.academia.dto.ClienteRequest;
 import br.com.aaron.academia.dto.ClienteResponse;
 import br.com.aaron.academia.service.ClienteService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +28,7 @@ import java.util.List;
  * PUT    /clientes/{id}  -> altera
  * DELETE /clientes/{id}  -> desativa
  */
+@Tag(name = "Clientes", description = "Cadastro e consulta de clientes da academia")
 @RestController
 @RequestMapping("/clientes")
 public class ClienteController {
@@ -36,27 +39,32 @@ public class ClienteController {
         this.service = service;
     }
 
+    @Operation(summary = "Lista os clientes ativos, em ordem alfabética")
     @GetMapping
     public List<ClienteResponse> listar() {
         return service.listarAtivos();
     }
 
+    @Operation(summary = "Busca um cliente pelo id")
     @GetMapping("/{id}")
     public ClienteResponse buscar(@PathVariable Long id) {
         return service.buscarPorId(id);
     }
 
+    @Operation(summary = "Cadastra um cliente")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED) // responde 201 (criado)
     public ClienteResponse cadastrar(@RequestBody @Valid ClienteRequest dados) {
         return service.cadastrar(dados);
     }
 
+    @Operation(summary = "Altera os dados de um cliente")
     @PutMapping("/{id}")
     public ClienteResponse atualizar(@PathVariable Long id, @RequestBody @Valid ClienteRequest dados) {
         return service.atualizar(id, dados);
     }
 
+    @Operation(summary = "Desativa um cliente (exclusão lógica)")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT) // responde 204 (feito, sem conteúdo)
     public void desativar(@PathVariable Long id) {
