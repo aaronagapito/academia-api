@@ -1,5 +1,7 @@
 # Academia API
 
+[![CI](https://github.com/aaronagapito/academia-api/actions/workflows/ci.yml/badge.svg)](https://github.com/aaronagapito/academia-api/actions/workflows/ci.yml)
+
 API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas, os agendamentos, as vendas da lanchonete e da loja e o controle financeiro, com balanço mensal.
 
 **Status:** em desenvolvimento. As funcionalidades de negócio (Etapas 1 a 5) estão concluídas, e a Etapa 6 (infraestrutura e qualidade) está em andamento. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
@@ -48,6 +50,7 @@ Este projeto é a evolução de um sistema desenvolvido na disciplina de Program
 | Banco de dados | H2 em memória (ambiente de desenvolvimento) |
 | Documentação | springdoc-openapi (OpenAPI 3 e Swagger UI) |
 | Testes | JUnit 5, AssertJ, MockMvc |
+| Integração contínua | GitHub Actions |
 | Build e dependências | Maven, com Maven Wrapper incluído no repositório |
 | Versionamento | Git e GitHub |
 
@@ -514,6 +517,10 @@ mvnw.cmd test
 ./mvnw test
 ```
 
+### Integração contínua
+
+A cada `push` ou pull request na branch `main`, o GitHub Actions compila o projeto e executa todos os testes em um ambiente limpo (Ubuntu com Java 17), conforme o arquivo [`.github/workflows/ci.yml`](.github/workflows/ci.yml). O selo no topo deste documento indica o resultado da execução mais recente. Alterações que quebrem alguma regra de negócio são identificadas antes de serem incorporadas à branch principal.
+
 ## Como executar
 
 **Pré-requisito:** Java 17 ou superior. Não é necessário instalar o Maven, pois o projeto inclui o Maven Wrapper.
@@ -557,7 +564,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 5 | Financeiro: despesas, mensalidades, pendências de pagamento e balanço mensal | Concluída |
 | 6.1 | Documentação interativa da API com Swagger/OpenAPI | Concluída |
 | 6.2 | Testes automatizados das regras de negócio e dos endpoints | Concluída |
-| 6.3 | Integração contínua com GitHub Actions | Planejada |
+| 6.3 | Integração contínua com GitHub Actions | Concluída |
 | 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Planejada |
 | 6.5 | Banco PostgreSQL com versionamento de esquema | Planejada |
 | 6.6 | Empacotamento com Docker | Planejada |
