@@ -1,8 +1,8 @@
 # Academia API
 
-API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades e a grade de aulas, e será expandido, em etapas, para agendamentos, vendas e controle financeiro.
+API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas e os agendamentos, e será expandido, em etapas, para vendas e controle financeiro.
 
-**Status:** em desenvolvimento. As Etapas 1 (gestão de clientes) e 2 (salas e aulas) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
+**Status:** em desenvolvimento. As Etapas 1 (gestão de clientes), 2 (salas e aulas) e 3 (agendamentos) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
 
 ---
 
@@ -105,7 +105,38 @@ O controller valida o formato dos dados recebidos e delega o processamento ao se
 | `instrutor` | String | Nome do instrutor responsável |
 | `ativa` | Boolean | Indica se a aula está mantida ou foi cancelada |
 
-Relacionamento: uma sala possui várias aulas, e cada aula pertence a uma única sala.
+### Agendamento
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | Long | Identificador gerado automaticamente pelo banco |
+| `cliente` | Cliente | Cliente que fez a reserva (muitos-para-um) |
+| `aula` | Aula | Aula reservada (muitos-para-um) |
+| `status` | Enum | `PRELIMINAR`, `CONFIRMADO`, `CANCELADO_COM_REEMBOLSO` ou `CANCELADO_SEM_REEMBOLSO` |
+| `dataHoraCriacao` | LocalDateTime | Momento da reserva |
+| `dataHoraConfirmacao` | LocalDateTime | Momento da confirmação e do pagamento |
+| `dataHoraCancelamento` | LocalDateTime | Momento do cancelamento |
+| `valorPago` | BigDecimal | Valor registrado na confirmação |
+| `valorReembolso` | BigDecimal | Valor devolvido no cancelamento |
+
+Relacionamentos: uma sala possui várias aulas; uma aula possui vários agendamentos; um cliente possui vários agendamentos.
+
+```
+Sala 1 ──── N Aula 1 ──── N Agendamento N ──── 1 Cliente
+```
+
+### Ciclo de vida de um agendamento
+
+```
+                 confirmar (registra pagamento)
+  PRELIMINAR ─────────────────────────────────────▶ CONFIRMADO
+      │                                                 │
+      │ cancelar                                        │ cancelar
+      ▼                                                 ▼
+  CANCELADO_SEM_REEMBOLSO ◀── menos de 3 dias ──┬── 3 dias ou mais ──▶ CANCELADO_COM_REEMBOLSO (50%)
+                                                │
+                       aula cancelada pela academia ──▶ CANCELADO_COM_REEMBOLSO (100%)
+```
 
 ## Regras de negócio
 
@@ -120,7 +151,15 @@ Relacionamento: uma sala possui várias aulas, e cada aula pertence a uma única
 | RN07 | Uma sala não pode ter duas aulas com horários sobrepostos. A verificação considera o intervalo completo de cada aula (início e término), e não apenas o horário de início. |
 | RN08 | Aulas que já começaram não podem ser alteradas nem canceladas. |
 | RN09 | O cancelamento de uma aula é lógico: o registro é mantido e deixa de aparecer na grade. |
-| RN10 | As vagas de uma aula correspondem à capacidade da sala. A partir da Etapa 3, serão descontadas pelos agendamentos confirmados. |
+| RN10 | As vagas disponíveis de uma aula correspondem à capacidade da sala menos os agendamentos ativos (preliminares e confirmados). |
+| RN11 | Apenas clientes ativos podem agendar, e apenas em aulas ativas que ainda não começaram. |
+| RN12 | O agendamento é criado como preliminar e já reserva a vaga. Não é possível agendar uma aula sem vagas. |
+| RN13 | Um cliente não pode ter dois agendamentos ativos na mesma aula, nem em aulas com horários sobrepostos. |
+| RN14 | A confirmação registra o pagamento: clientes do plano diária pagam o valor da diária (configurável, padrão R$ 30,00); clientes do plano mensal têm a aula coberta pela mensalidade. Só é possível confirmar antes do início da aula. |
+| RN15 | No cancelamento pelo cliente, um agendamento confirmado com pelo menos 3 dias de antecedência recebe reembolso de 50% do valor pago. Com menos de 3 dias, ou se ainda estiver preliminar, não há reembolso. |
+| RN16 | Quando a academia cancela uma aula, todos os agendamentos ativos dela são cancelados, e os confirmados recebem reembolso integral. |
+| RN18 | O status `CANCELADO_COM_REEMBOLSO` é usado apenas quando há valor a devolver. Agendamentos de clientes do plano mensal, cobertos pela mensalidade, são cancelados como `CANCELADO_SEM_REEMBOLSO`. |
+| RN17 | A capacidade de uma sala não pode ser reduzida abaixo do número de alunos já agendados em suas aulas futuras, e uma aula não pode ser movida para uma sala que não comporte os alunos já agendados. |
 
 ## Endpoints
 
@@ -142,7 +181,12 @@ URL base: `http://localhost:8080`
 | `GET` | `/aulas/{id}` | Retorna uma aula | `200`, `404` |
 | `POST` | `/aulas` | Marca uma nova aula | `201`, `400`, `404` |
 | `PUT` | `/aulas/{id}` | Altera uma aula | `200`, `400`, `404` |
-| `DELETE` | `/aulas/{id}` | Cancela uma aula | `204`, `400`, `404` |
+| `DELETE` | `/aulas/{id}` | Cancela uma aula e os agendamentos dela | `204`, `400`, `404` |
+| `GET` | `/agendamentos` | Lista os agendamentos (filtros opcionais `clienteId` e `aulaId`) | `200` |
+| `GET` | `/agendamentos/{id}` | Retorna um agendamento | `200`, `404` |
+| `POST` | `/agendamentos` | Cria um agendamento preliminar | `201`, `400`, `404` |
+| `PATCH` | `/agendamentos/{id}/confirmar` | Confirma o agendamento e registra o pagamento | `200`, `400`, `404` |
+| `PATCH` | `/agendamentos/{id}/cancelar` | Cancela o agendamento e calcula o reembolso | `200`, `400`, `404` |
 
 ### Exemplo: cadastro de cliente
 
@@ -201,6 +245,33 @@ Resposta (`400 Bad Request`), considerando que já existe uma aula das 10h00 às
 }
 ```
 
+### Exemplo: cancelamento com reembolso
+
+Cliente do plano diária, com agendamento confirmado (R$ 30,00 pagos), cancelando cinco dias antes da aula:
+
+```http
+PATCH /agendamentos/3/cancelar
+```
+
+Resposta (`200 OK`):
+
+```json
+{
+  "id": 3,
+  "clienteId": 2,
+  "clienteNome": "Bruno Lima",
+  "aulaId": 5,
+  "sala": "Musculação",
+  "dataHoraAula": "2026-12-23T18:00:00",
+  "status": "CANCELADO_COM_REEMBOLSO",
+  "dataHoraCriacao": "2026-12-18T23:58:10.114",
+  "dataHoraConfirmacao": "2026-12-18T23:58:10.131",
+  "dataHoraCancelamento": "2026-12-18T23:58:10.152",
+  "valorPago": 30.00,
+  "valorReembolso": 15.00
+}
+```
+
 O arquivo [`api.http`](api.http) reúne exemplos de todas as requisições, incluindo os casos de erro, e pode ser executado diretamente no VS Code com a extensão REST Client.
 
 ## Tratamento de erros
@@ -247,6 +318,12 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Verificação de conflito de horário.** Para identificar sobreposição, o sistema busca apenas as aulas da mesma sala que começam até 180 minutos (duração máxima permitida) antes do novo horário, e então compara os intervalos. Dois intervalos se sobrepõem quando um começa antes de o outro terminar. Assim, a consulta ao banco é limitada, e a regra fica concentrada em um método da própria entidade (`Aula.temConflitoCom`).
 
+**Regras de estado na entidade.** As transições de um agendamento (confirmar, cancelar pelo cliente e cancelar pela academia) são métodos da própria classe `Agendamento`. A entidade impede mudanças inválidas, como confirmar um agendamento já cancelado, independentemente de quem a utilize. O service apenas carrega os dados, chama o método adequado e converte eventuais violações em respostas `400`.
+
+**Vagas calculadas, não armazenadas.** O número de vagas disponíveis é obtido a partir da contagem de agendamentos ativos, em vez de ser mantido em um campo que precise ser incrementado e decrementado. Isso elimina o risco de o contador ficar inconsistente com os agendamentos reais.
+
+**Valores monetários com `BigDecimal`.** Valores pagos e reembolsos usam `BigDecimal` com duas casas decimais, evitando os erros de arredondamento dos tipos `double` e `float`. O valor da diária é configurado no `application.properties`, sem necessidade de alterar o código.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
@@ -267,13 +344,14 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas e quatro aulas marcadas para o dia seguinte.
+Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas, quatro aulas marcadas para o dia seguinte e dois agendamentos (um confirmado e um preliminar).
 
 | Recurso | Endereço |
 |---|---|
 | Listagem de clientes | http://localhost:8080/clientes |
 | Salas | http://localhost:8080/salas |
 | Grade de aulas | http://localhost:8080/aulas |
+| Agendamentos | http://localhost:8080/agendamentos |
 | Console do banco H2 | http://localhost:8080/h2-console |
 
 Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuário `sa` e a senha em branco.
@@ -284,7 +362,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 |---|---|---|
 | 1 | Gestão de clientes, com validação e tratamento de erros | Concluída |
 | 2 | Salas e aulas: quatro salas fixas, grade de horários e prevenção de conflitos | Concluída |
-| 3 | Agendamentos: reserva preliminar, confirmação e cancelamento com regras de reembolso | Planejada |
+| 3 | Agendamentos: reserva preliminar, confirmação com pagamento, controle de vagas e cancelamento com reembolso | Concluída |
 | 4 | Lanchonete e loja: cadastro de produtos, controle de estoque e registro de vendas | Planejada |
 | 5 | Financeiro: receitas, despesas e balanço mensal | Planejada |
 | 6 | Infraestrutura: PostgreSQL, Docker, testes automatizados e documentação com Swagger/OpenAPI | Planejada |

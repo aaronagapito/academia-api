@@ -113,3 +113,29 @@ Content-Type: application/json
 
 ### Cancelar uma aula
 DELETE http://localhost:8080/aulas/2
+
+### ======================== AGENDAMENTOS ========================
+
+### Listar todos os agendamentos
+GET http://localhost:8080/agendamentos
+
+### Agendamentos de um cliente
+GET http://localhost:8080/agendamentos?clienteId=2
+
+### Agendamentos de uma aula
+GET http://localhost:8080/agendamentos?aulaId=1
+
+### Criar agendamento (fica PRELIMINAR e já ocupa a vaga)
+POST http://localhost:8080/agendamentos
+Content-Type: application/json
+
+{
+  "clienteId": 3,
+  "aulaId": 1
+}
+
+### Confirmar agendamento (registra o pagamento: diária = R$ 30,00; mensal = R$ 0,00)
+PATCH http://localhost:8080/agendamentos/2/confirmar
+
+### Cancelar agendamento (reembolso de 50% se confirmado e com 3 dias ou mais de antecedência)
+PATCH http://localhost:8080/agendamentos/2/cancelar

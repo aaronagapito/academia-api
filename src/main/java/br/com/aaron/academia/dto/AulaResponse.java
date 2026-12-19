@@ -6,8 +6,7 @@ import java.time.LocalDateTime;
 
 /**
  * Dados de uma aula devolvidos pela API.
- * As vagas disponíveis serão descontadas pelos agendamentos (Etapa 3);
- * por enquanto, são iguais à capacidade da sala.
+ * As vagas disponíveis são a capacidade da sala menos os agendamentos ativos.
  */
 public record AulaResponse(
         Long id,
@@ -16,11 +15,14 @@ public record AulaResponse(
         LocalDateTime dataHoraFim,
         int duracaoMinutos,
         String instrutor,
+        int vagasOcupadas,
         int vagasDisponiveis,
         boolean ativa
 ) {
 
-    public static AulaResponse de(Aula aula) {
+    public static AulaResponse de(Aula aula, long vagasOcupadas) {
+        int ocupadas = (int) vagasOcupadas;
+        int disponiveis = Math.max(0, aula.getSala().getCapacidade() - ocupadas);
         return new AulaResponse(
                 aula.getId(),
                 SalaResponse.de(aula.getSala()),
@@ -28,7 +30,8 @@ public record AulaResponse(
                 aula.getDataHoraFim(),
                 aula.getDuracaoMinutos(),
                 aula.getInstrutor(),
-                aula.getSala().getCapacidade(),
+                ocupadas,
+                disponiveis,
                 aula.isAtiva()
         );
     }

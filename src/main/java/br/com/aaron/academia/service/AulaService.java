@@ -4,8 +4,11 @@ import br.com.aaron.academia.dto.AulaRequest;
 import br.com.aaron.academia.dto.AulaResponse;
 import br.com.aaron.academia.exception.RecursoNaoEncontradoException;
 import br.com.aaron.academia.exception.RegraDeNegocioException;
+import br.com.aaron.academia.model.Agendamento;
 import br.com.aaron.academia.model.Aula;
 import br.com.aaron.academia.model.Sala;
+import br.com.aaron.academia.model.StatusAgendamento;
+import br.com.aaron.academia.repository.AgendamentoRepository;
 import br.com.aaron.academia.repository.AulaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,10 +35,12 @@ public class AulaService {
 
     private final AulaRepository repository;
     private final SalaService salaService;
+    private final AgendamentoRepository agendamentoRepository;
 
-    public AulaService(AulaRepository repository, SalaService salaService) {
+    public AulaService(AulaRepository repository, SalaService salaService, AgendamentoRepository agendamentoRepository) {
         this.repository = repository;
         this.salaService = salaService;
+        this.agendamentoRepository = agendamentoRepository;
     }
 
     /**
@@ -65,13 +70,13 @@ public class AulaService {
 
         List<AulaResponse> resposta = new ArrayList<>();
         for (Aula aula : aulas) {
-            resposta.add(AulaResponse.de(aula));
+            resposta.add(montarResposta(aula));
         }
         return resposta;
     }
 
     public AulaResponse buscarPorId(Long id) {
-        return AulaResponse.de(encontrar(id));
+        return montarResposta(encontrar(id));
     }
 
     @Transactional
@@ -80,7 +85,7 @@ public class AulaService {
         verificarConflitoDeHorario(sala, dados.dataHoraInicio(), dados.duracaoMinutos(), null);
 
         Aula aula = new Aula(sala, dados.dataHoraInicio(), dados.duracaoMinutos(), dados.instrutor());
-        return AulaResponse.de(repository.save(aula));
+        return montarResposta(repository.save(aula));
     }
 
     @Transactional
@@ -91,16 +96,24 @@ public class AulaService {
         Sala sala = salaService.encontrar(dados.salaId());
         verificarConflitoDeHorario(sala, dados.dataHoraInicio(), dados.duracaoMinutos(), aula.getId());
 
+        // Regra: se a aula já tem alunos agendados, a nova sala precisa comportar todos
+        long ocupadas = contarVagasOcupadas(aula);
+        if (ocupadas > sala.getCapacidade()) {
+            throw new RegraDeNegocioException("A aula tem " + ocupadas + " alunos agendados e a sala "
+                    + sala.getNome() + " comporta apenas " + sala.getCapacidade());
+        }
+
         aula.setSala(sala);
         aula.setDataHoraInicio(dados.dataHoraInicio());
         aula.setDuracaoMinutos(dados.duracaoMinutos());
         aula.setInstrutor(dados.instrutor());
-        return AulaResponse.de(repository.save(aula));
+        return montarResposta(repository.save(aula));
     }
 
     /**
-     * Cancela a aula em vez de apagar do banco,
-     * para manter o histórico (e, na Etapa 3, avisar quem tinha agendado).
+     * Cancela a aula em vez de apagar do banco, para manter o histórico.
+     * Os agendamentos ativos da aula também são cancelados, e quem já pagou
+     * recebe o valor integral de volta (o cancelamento foi da academia).
      */
     @Transactional
     public void cancelar(Long id) {
@@ -108,6 +121,20 @@ public class AulaService {
         verificarSeAindaNaoComecou(aula);
         aula.setAtiva(false);
         repository.save(aula);
+
+        LocalDateTime agora = LocalDateTime.now();
+        for (Agendamento agendamento : agendamentoRepository.findByAulaIdAndStatusIn(aula.getId(), StatusAgendamento.ATIVOS)) {
+            agendamento.cancelarPelaAcademia(agora);
+            agendamentoRepository.save(agendamento);
+        }
+    }
+
+    private long contarVagasOcupadas(Aula aula) {
+        return agendamentoRepository.countByAulaIdAndStatusIn(aula.getId(), StatusAgendamento.ATIVOS);
+    }
+
+    private AulaResponse montarResposta(Aula aula) {
+        return AulaResponse.de(aula, contarVagasOcupadas(aula));
     }
 
     /**
