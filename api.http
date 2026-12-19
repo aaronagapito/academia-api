@@ -139,3 +139,95 @@ PATCH http://localhost:8080/agendamentos/2/confirmar
 
 ### Cancelar agendamento (reembolso de 50% se confirmado e com 3 dias ou mais de antecedência)
 PATCH http://localhost:8080/agendamentos/2/cancelar
+
+### ===================== PRODUTOS (LANCHONETE E LOJA) =====================
+
+### Listar todos os produtos ativos
+GET http://localhost:8080/produtos
+
+### Só os produtos da lanchonete
+GET http://localhost:8080/produtos?setor=LANCHONETE
+
+### Alerta de reposição: produtos abaixo do estoque mínimo
+GET http://localhost:8080/produtos?abaixoDoMinimo=true
+
+### Cadastrar produto
+POST http://localhost:8080/produtos
+Content-Type: application/json
+
+{
+  "nome": "Whey protein (dose)",
+  "setor": "LANCHONETE",
+  "preco": 7.50,
+  "quantidadeEstoque": 30,
+  "estoqueMinimo": 10
+}
+
+### Alterar preço (o estoque não muda por aqui)
+PUT http://localhost:8080/produtos/3
+Content-Type: application/json
+
+{
+  "nome": "Açaí 300 ml",
+  "setor": "LANCHONETE",
+  "preco": 15.00,
+  "estoqueMinimo": 5
+}
+
+### Repor estoque (chegaram 20 sucos)
+PATCH http://localhost:8080/produtos/4/reposicao
+Content-Type: application/json
+
+{
+  "quantidade": 20
+}
+
+### Desativar produto
+DELETE http://localhost:8080/produtos/7
+
+### ============================ VENDAS ============================
+
+### Listar vendas
+GET http://localhost:8080/vendas
+
+### Vendas de um dia
+GET http://localhost:8080/vendas?data=2026-12-19
+
+### Registrar venda para um cliente cadastrado
+POST http://localhost:8080/vendas
+Content-Type: application/json
+
+{
+  "clienteId": 2,
+  "formaPagamento": "CARTAO_DEBITO",
+  "itens": [
+    { "produtoId": 3, "quantidade": 1 },
+    { "produtoId": 5, "quantidade": 1 }
+  ]
+}
+
+### Registrar venda sem cliente (turista)
+POST http://localhost:8080/vendas
+Content-Type: application/json
+
+{
+  "formaPagamento": "DINHEIRO",
+  "itens": [
+    { "produtoId": 1, "quantidade": 2 }
+  ]
+}
+
+### Venda com estoque insuficiente (deve responder 400 e não alterar nada)
+POST http://localhost:8080/vendas
+Content-Type: application/json
+
+{
+  "formaPagamento": "PIX",
+  "itens": [
+    { "produtoId": 1, "quantidade": 1 },
+    { "produtoId": 7, "quantidade": 50 }
+  ]
+}
+
+### Cancelar venda (devolve os produtos ao estoque)
+PATCH http://localhost:8080/vendas/1/cancelar

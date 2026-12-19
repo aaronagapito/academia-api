@@ -1,8 +1,8 @@
 # Academia API
 
-API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas e os agendamentos, e será expandido, em etapas, para vendas e controle financeiro.
+API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas, os agendamentos e as vendas da lanchonete e da loja, e será expandido, em etapas, para o controle financeiro.
 
-**Status:** em desenvolvimento. As Etapas 1 (gestão de clientes), 2 (salas e aulas) e 3 (agendamentos) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
+**Status:** em desenvolvimento. As Etapas 1 (gestão de clientes), 2 (salas e aulas), 3 (agendamentos) e 4 (lanchonete, loja e vendas) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
 
 ---
 
@@ -119,10 +119,38 @@ O controller valida o formato dos dados recebidos e delega o processamento ao se
 | `valorPago` | BigDecimal | Valor registrado na confirmação |
 | `valorReembolso` | BigDecimal | Valor devolvido no cancelamento |
 
-Relacionamentos: uma sala possui várias aulas; uma aula possui vários agendamentos; um cliente possui vários agendamentos.
+### Produto
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | Long | Identificador gerado automaticamente pelo banco |
+| `nome` | String | Nome do produto |
+| `setor` | Enum | `LANCHONETE` ou `LOJA` |
+| `preco` | BigDecimal | Preço de venda atual |
+| `quantidadeEstoque` | Integer | Unidades disponíveis |
+| `estoqueMinimo` | Integer | Quantidade abaixo da qual o produto precisa de reposição |
+| `ativo` | Boolean | Indica se o produto continua à venda |
+
+### Venda e ItemVenda
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | Long | Identificador da venda |
+| `cliente` | Cliente | Comprador (opcional, pois muitos compradores são turistas sem cadastro) |
+| `dataHora` | LocalDateTime | Momento da venda |
+| `formaPagamento` | Enum | `DINHEIRO`, `PIX`, `CARTAO_DEBITO` ou `CARTAO_CREDITO` |
+| `status` | Enum | `CONCLUIDA` ou `CANCELADA` |
+| `itens` | List&lt;ItemVenda&gt; | Produtos vendidos, cada um com quantidade e preço unitário |
+| `valorTotal` | BigDecimal | Calculado a partir dos itens (não armazenado) |
+
+Relacionamentos:
 
 ```
 Sala 1 ──── N Aula 1 ──── N Agendamento N ──── 1 Cliente
+                                                   │ 1
+                                                   │
+                                                   N (opcional)
+Produto 1 ──── N ItemVenda N ──────────── 1 Venda
 ```
 
 ### Ciclo de vida de um agendamento
@@ -158,8 +186,16 @@ Sala 1 ──── N Aula 1 ──── N Agendamento N ──── 1 Cliente
 | RN14 | A confirmação registra o pagamento: clientes do plano diária pagam o valor da diária (configurável, padrão R$ 30,00); clientes do plano mensal têm a aula coberta pela mensalidade. Só é possível confirmar antes do início da aula. |
 | RN15 | No cancelamento pelo cliente, um agendamento confirmado com pelo menos 3 dias de antecedência recebe reembolso de 50% do valor pago. Com menos de 3 dias, ou se ainda estiver preliminar, não há reembolso. |
 | RN16 | Quando a academia cancela uma aula, todos os agendamentos ativos dela são cancelados, e os confirmados recebem reembolso integral. |
-| RN18 | O status `CANCELADO_COM_REEMBOLSO` é usado apenas quando há valor a devolver. Agendamentos de clientes do plano mensal, cobertos pela mensalidade, são cancelados como `CANCELADO_SEM_REEMBOLSO`. |
 | RN17 | A capacidade de uma sala não pode ser reduzida abaixo do número de alunos já agendados em suas aulas futuras, e uma aula não pode ser movida para uma sala que não comporte os alunos já agendados. |
+| RN18 | O status `CANCELADO_COM_REEMBOLSO` é usado apenas quando há valor a devolver. Agendamentos de clientes do plano mensal, cobertos pela mensalidade, são cancelados como `CANCELADO_SEM_REEMBOLSO`. |
+| RN19 | Apenas produtos ativos podem ser vendidos. Produtos não são excluídos, e sim desativados, para preservar o histórico de vendas. |
+| RN20 | Uma venda só é registrada se houver estoque suficiente para todos os itens. Se qualquer item falhar, a venda inteira é recusada e nenhum estoque é alterado. |
+| RN21 | Itens repetidos do mesmo produto em uma venda são somados antes da verificação de estoque. |
+| RN22 | O estoque é baixado automaticamente na venda e devolvido automaticamente no cancelamento. Uma venda cancelada não pode ser cancelada novamente. |
+| RN23 | O preço unitário é registrado no item no momento da venda. Alterações posteriores no preço do produto não modificam vendas já realizadas. |
+| RN24 | A quantidade em estoque não pode ser editada diretamente: ela só muda por vendas, cancelamentos e reposições, de forma que todo movimento tenha uma origem. |
+| RN25 | Produtos com estoque abaixo do mínimo são sinalizados (`abaixoDoMinimo`) e podem ser listados como alerta de reposição. |
+| RN26 | O cliente é opcional na venda; quando informado, deve estar ativo. |
 
 ## Endpoints
 
@@ -187,6 +223,16 @@ URL base: `http://localhost:8080`
 | `POST` | `/agendamentos` | Cria um agendamento preliminar | `201`, `400`, `404` |
 | `PATCH` | `/agendamentos/{id}/confirmar` | Confirma o agendamento e registra o pagamento | `200`, `400`, `404` |
 | `PATCH` | `/agendamentos/{id}/cancelar` | Cancela o agendamento e calcula o reembolso | `200`, `400`, `404` |
+| `GET` | `/produtos` | Lista os produtos ativos (filtros opcionais `setor` e `abaixoDoMinimo=true`) | `200` |
+| `GET` | `/produtos/{id}` | Retorna um produto | `200`, `404` |
+| `POST` | `/produtos` | Cadastra um produto | `201`, `400` |
+| `PUT` | `/produtos/{id}` | Altera nome, setor, preço e estoque mínimo | `200`, `400`, `404` |
+| `PATCH` | `/produtos/{id}/reposicao` | Adiciona unidades ao estoque | `200`, `400`, `404` |
+| `DELETE` | `/produtos/{id}` | Desativa um produto | `204`, `404` |
+| `GET` | `/vendas` | Lista as vendas (filtro opcional `data`) | `200` |
+| `GET` | `/vendas/{id}` | Retorna uma venda com seus itens | `200`, `404` |
+| `POST` | `/vendas` | Registra uma venda e baixa o estoque | `201`, `400`, `404` |
+| `PATCH` | `/vendas/{id}/cancelar` | Cancela a venda e devolve os produtos ao estoque | `200`, `400`, `404` |
 
 ### Exemplo: cadastro de cliente
 
@@ -272,6 +318,43 @@ Resposta (`200 OK`):
 }
 ```
 
+### Exemplo: venda na lanchonete e na loja
+
+Requisição:
+
+```http
+POST /vendas
+Content-Type: application/json
+
+{
+  "clienteId": 2,
+  "formaPagamento": "CARTAO_DEBITO",
+  "itens": [
+    { "produtoId": 3, "quantidade": 1 },
+    { "produtoId": 5, "quantidade": 1 }
+  ]
+}
+```
+
+Resposta (`201 Created`):
+
+```json
+{
+  "id": 2,
+  "clienteId": 2,
+  "clienteNome": "Bruno Lima",
+  "dataHora": "2026-12-19T18:40:12.551",
+  "formaPagamento": "CARTAO_DEBITO",
+  "status": "CONCLUIDA",
+  "dataHoraCancelamento": null,
+  "valorTotal": 39.00,
+  "itens": [
+    { "produtoId": 3, "produtoNome": "Açaí 300 ml", "quantidade": 1, "precoUnitario": 14.00, "subtotal": 14.00 },
+    { "produtoId": 5, "produtoNome": "Garrafa squeeze", "quantidade": 1, "precoUnitario": 25.00, "subtotal": 25.00 }
+  ]
+}
+```
+
 O arquivo [`api.http`](api.http) reúne exemplos de todas as requisições, incluindo os casos de erro, e pode ser executado diretamente no VS Code com a extensão REST Client.
 
 ## Tratamento de erros
@@ -324,6 +407,12 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Valores monetários com `BigDecimal`.** Valores pagos e reembolsos usam `BigDecimal` com duas casas decimais, evitando os erros de arredondamento dos tipos `double` e `float`. O valor da diária é configurado no `application.properties`, sem necessidade de alterar o código.
 
+**Venda atômica com `@Transactional`.** O registro de uma venda altera o estoque de vários produtos. Todo o processo ocorre em uma única transação: se um item não tiver estoque, a exceção desfaz as baixas já feitas nos itens anteriores, e o banco permanece como estava.
+
+**Preço congelado no item.** O `ItemVenda` armazena o preço praticado no momento da venda, em vez de consultar o preço atual do produto. Isso garante que relatórios de vendas antigas continuem corretos mesmo após reajustes.
+
+**Estoque protegido pela entidade.** A quantidade em estoque só pode ser alterada pelos métodos `baixarEstoque` e `reporEstoque` da classe `Produto`, que impedem saldo negativo. Não há setter para esse campo, e a API de alteração de produto não o modifica.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
@@ -344,7 +433,7 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas, quatro aulas marcadas para o dia seguinte e dois agendamentos (um confirmado e um preliminar).
+Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas, quatro aulas marcadas para o dia seguinte, dois agendamentos (um confirmado e um preliminar), sete produtos (um deles abaixo do estoque mínimo) e uma venda.
 
 | Recurso | Endereço |
 |---|---|
@@ -352,6 +441,8 @@ Após a inicialização, a API estará disponível em `http://localhost:8080`. A
 | Salas | http://localhost:8080/salas |
 | Grade de aulas | http://localhost:8080/aulas |
 | Agendamentos | http://localhost:8080/agendamentos |
+| Produtos | http://localhost:8080/produtos |
+| Vendas | http://localhost:8080/vendas |
 | Console do banco H2 | http://localhost:8080/h2-console |
 
 Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuário `sa` e a senha em branco.
@@ -363,7 +454,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 1 | Gestão de clientes, com validação e tratamento de erros | Concluída |
 | 2 | Salas e aulas: quatro salas fixas, grade de horários e prevenção de conflitos | Concluída |
 | 3 | Agendamentos: reserva preliminar, confirmação com pagamento, controle de vagas e cancelamento com reembolso | Concluída |
-| 4 | Lanchonete e loja: cadastro de produtos, controle de estoque e registro de vendas | Planejada |
+| 4 | Lanchonete e loja: cadastro de produtos, controle de estoque, alerta de reposição e registro de vendas | Concluída |
 | 5 | Financeiro: receitas, despesas e balanço mensal | Planejada |
 | 6 | Infraestrutura: PostgreSQL, Docker, testes automatizados e documentação com Swagger/OpenAPI | Planejada |
 | 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades | Planejada |

@@ -3,12 +3,17 @@ package br.com.aaron.academia.config;
 import br.com.aaron.academia.model.Agendamento;
 import br.com.aaron.academia.model.Aula;
 import br.com.aaron.academia.model.Cliente;
+import br.com.aaron.academia.model.FormaPagamento;
+import br.com.aaron.academia.model.Produto;
+import br.com.aaron.academia.model.Venda;
 import br.com.aaron.academia.model.Sala;
 import br.com.aaron.academia.model.TipoSala;
 import br.com.aaron.academia.repository.AgendamentoRepository;
 import br.com.aaron.academia.repository.AulaRepository;
 import br.com.aaron.academia.repository.ClienteRepository;
+import br.com.aaron.academia.repository.ProdutoRepository;
 import br.com.aaron.academia.repository.SalaRepository;
+import br.com.aaron.academia.repository.VendaRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
@@ -18,9 +23,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 /**
- * Cria aulas e agendamentos de exemplo sempre que a aplicação inicia.
+ * Cria aulas, agendamentos e uma venda de exemplo sempre que a aplicação inicia.
  *
- * Os clientes e as salas vêm do arquivo data.sql. As aulas ficam aqui
+ * Os clientes, as salas e os produtos vêm do arquivo data.sql. As aulas ficam aqui
  * porque precisam de datas futuras: elas são marcadas para "amanhã",
  * contando a partir do dia em que o projeto é executado.
  */
@@ -31,13 +36,18 @@ public class CargaInicial implements CommandLineRunner {
     private final AulaRepository aulaRepository;
     private final ClienteRepository clienteRepository;
     private final AgendamentoRepository agendamentoRepository;
+    private final ProdutoRepository produtoRepository;
+    private final VendaRepository vendaRepository;
 
     public CargaInicial(SalaRepository salaRepository, AulaRepository aulaRepository,
-                        ClienteRepository clienteRepository, AgendamentoRepository agendamentoRepository) {
+                        ClienteRepository clienteRepository, AgendamentoRepository agendamentoRepository,
+                        ProdutoRepository produtoRepository, VendaRepository vendaRepository) {
         this.salaRepository = salaRepository;
         this.aulaRepository = aulaRepository;
         this.clienteRepository = clienteRepository;
         this.agendamentoRepository = agendamentoRepository;
+        this.produtoRepository = produtoRepository;
+        this.vendaRepository = vendaRepository;
     }
 
     @Override
@@ -68,5 +78,15 @@ public class CargaInicial implements CommandLineRunner {
         agendamentoRepository.save(agendamentoAna);
 
         agendamentoRepository.save(new Agendamento(bruno, spinningManha, agora));
+
+        // Venda de exemplo na lanchonete: a Ana levou 2 águas e 1 barra de proteína
+        Produto agua = produtoRepository.findById(1L).orElseThrow();
+        Produto barra = produtoRepository.findById(2L).orElseThrow();
+        Venda venda = new Venda(ana, FormaPagamento.PIX, agora);
+        venda.adicionarItem(agua, 2);
+        venda.adicionarItem(barra, 1);
+        vendaRepository.save(venda);
+        produtoRepository.save(agua);  // grava o estoque já descontado
+        produtoRepository.save(barra);
     }
 }

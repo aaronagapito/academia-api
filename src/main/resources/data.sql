@@ -8,3 +8,12 @@ INSERT INTO salas (tipo, nome, capacidade) VALUES ('SPINNING', 'Spinning', 15);
 INSERT INTO salas (tipo, nome, capacidade) VALUES ('MUSCULACAO', 'Musculação', 30);
 INSERT INTO salas (tipo, nome, capacidade) VALUES ('FIT_DANCE', 'Fit Dance', 20);
 INSERT INTO salas (tipo, nome, capacidade) VALUES ('PILATES', 'Pilates', 10);
+
+-- Produtos de exemplo da lanchonete e da loja (o suco começa abaixo do estoque mínimo)
+INSERT INTO produtos (nome, setor, preco, quantidade_estoque, estoque_minimo, ativo) VALUES ('Água mineral 500 ml', 'LANCHONETE', 3.00, 48, 12, true);
+INSERT INTO produtos (nome, setor, preco, quantidade_estoque, estoque_minimo, ativo) VALUES ('Barra de proteína', 'LANCHONETE', 8.50, 20, 5, true);
+INSERT INTO produtos (nome, setor, preco, quantidade_estoque, estoque_minimo, ativo) VALUES ('Açaí 300 ml', 'LANCHONETE', 14.00, 15, 5, true);
+INSERT INTO produtos (nome, setor, preco, quantidade_estoque, estoque_minimo, ativo) VALUES ('Suco natural 400 ml', 'LANCHONETE', 9.00, 3, 5, true);
+INSERT INTO produtos (nome, setor, preco, quantidade_estoque, estoque_minimo, ativo) VALUES ('Garrafa squeeze', 'LOJA', 25.00, 10, 3, true);
+INSERT INTO produtos (nome, setor, preco, quantidade_estoque, estoque_minimo, ativo) VALUES ('Toalha de academia', 'LOJA', 35.00, 6, 2, true);
+INSERT INTO produtos (nome, setor, preco, quantidade_estoque, estoque_minimo, ativo) VALUES ('Luva de treino', 'LOJA', 49.90, 4, 2, true);
