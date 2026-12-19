@@ -1,6 +1,7 @@
 package br.com.aaron.academia.repository;
 
 import br.com.aaron.academia.model.Cliente;
+import br.com.aaron.academia.model.TipoPlano;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -15,4 +16,6 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     boolean existsByCpf(String cpf);
 
     List<Cliente> findByAtivoTrueOrderByNomeAsc();
+
+    List<Cliente> findByAtivoTrueAndPlanoOrderByNomeAsc(TipoPlano plano);
 }

@@ -2,8 +2,10 @@ package br.com.aaron.academia.config;
 
 import br.com.aaron.academia.model.Agendamento;
 import br.com.aaron.academia.model.Aula;
+import br.com.aaron.academia.model.CategoriaLancamento;
 import br.com.aaron.academia.model.Cliente;
 import br.com.aaron.academia.model.FormaPagamento;
+import br.com.aaron.academia.model.Lancamento;
 import br.com.aaron.academia.model.Produto;
 import br.com.aaron.academia.model.Venda;
 import br.com.aaron.academia.model.Sala;
@@ -11,6 +13,7 @@ import br.com.aaron.academia.model.TipoSala;
 import br.com.aaron.academia.repository.AgendamentoRepository;
 import br.com.aaron.academia.repository.AulaRepository;
 import br.com.aaron.academia.repository.ClienteRepository;
+import br.com.aaron.academia.repository.LancamentoRepository;
 import br.com.aaron.academia.repository.ProdutoRepository;
 import br.com.aaron.academia.repository.SalaRepository;
 import br.com.aaron.academia.repository.VendaRepository;
@@ -21,9 +24,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 
 /**
- * Cria aulas, agendamentos e uma venda de exemplo sempre que a aplicação inicia.
+ * Cria aulas, agendamentos, uma venda e lançamentos financeiros de exemplo
+ * sempre que a aplicação inicia.
  *
  * Os clientes, as salas e os produtos vêm do arquivo data.sql. As aulas ficam aqui
  * porque precisam de datas futuras: elas são marcadas para "amanhã",
@@ -38,16 +43,19 @@ public class CargaInicial implements CommandLineRunner {
     private final AgendamentoRepository agendamentoRepository;
     private final ProdutoRepository produtoRepository;
     private final VendaRepository vendaRepository;
+    private final LancamentoRepository lancamentoRepository;
 
     public CargaInicial(SalaRepository salaRepository, AulaRepository aulaRepository,
                         ClienteRepository clienteRepository, AgendamentoRepository agendamentoRepository,
-                        ProdutoRepository produtoRepository, VendaRepository vendaRepository) {
+                        ProdutoRepository produtoRepository, VendaRepository vendaRepository,
+                        LancamentoRepository lancamentoRepository) {
         this.salaRepository = salaRepository;
         this.aulaRepository = aulaRepository;
         this.clienteRepository = clienteRepository;
         this.agendamentoRepository = agendamentoRepository;
         this.produtoRepository = produtoRepository;
         this.vendaRepository = vendaRepository;
+        this.lancamentoRepository = lancamentoRepository;
     }
 
     @Override
@@ -88,5 +96,13 @@ public class CargaInicial implements CommandLineRunner {
         vendaRepository.save(venda);
         produtoRepository.save(agua);  // grava o estoque já descontado
         produtoRepository.save(barra);
+
+        // Financeiro do mês atual: mensalidade da Ana (plano mensal) e despesas fixas.
+        // A data é o dia 1º do mês, para valer em qualquer dia em que o projeto rodar.
+        LocalDate primeiroDia = YearMonth.now().atDay(1);
+        lancamentoRepository.save(Lancamento.mensalidade(ana, YearMonth.now().toString(), new BigDecimal("120.00"), primeiroDia));
+        lancamentoRepository.save(new Lancamento(CategoriaLancamento.ALUGUEL, "Aluguel do imóvel", new BigDecimal("1200.00"), primeiroDia));
+        lancamentoRepository.save(new Lancamento(CategoriaLancamento.ENERGIA, "Conta de energia", new BigDecimal("280.00"), primeiroDia));
+        lancamentoRepository.save(new Lancamento(CategoriaLancamento.AGUA, "Conta de água", new BigDecimal("90.00"), primeiroDia));
     }
 }

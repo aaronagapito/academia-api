@@ -4,6 +4,7 @@ import br.com.aaron.academia.model.Agendamento;
 import br.com.aaron.academia.model.StatusAgendamento;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> {
@@ -25,4 +26,9 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
     List<Agendamento> findByClienteIdOrderByIdDesc(Long clienteId);
 
     List<Agendamento> findByAulaIdOrderByIdAsc(Long aulaId);
+
+    // Para o balanço: pagamentos confirmados e reembolsos dentro de um período
+    List<Agendamento> findByDataHoraConfirmacaoBetween(LocalDateTime inicio, LocalDateTime fim);
+
+    List<Agendamento> findByDataHoraCancelamentoBetween(LocalDateTime inicio, LocalDateTime fim);
 }

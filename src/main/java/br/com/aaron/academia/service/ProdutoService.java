@@ -9,6 +9,7 @@ import br.com.aaron.academia.repository.ProdutoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,9 +20,11 @@ import java.util.List;
 public class ProdutoService {
 
     private final ProdutoRepository repository;
+    private final LancamentoService lancamentoService;
 
-    public ProdutoService(ProdutoRepository repository) {
+    public ProdutoService(ProdutoRepository repository, LancamentoService lancamentoService) {
         this.repository = repository;
+        this.lancamentoService = lancamentoService;
     }
 
     /**
@@ -75,10 +78,18 @@ public class ProdutoService {
         return ProdutoResponse.de(repository.save(produto));
     }
 
+    /**
+     * Soma unidades ao estoque. Se o custo da compra for informado,
+     * ele entra no financeiro como despesa de compra de estoque.
+     */
     @Transactional
-    public ProdutoResponse reporEstoque(Long id, int quantidade) {
+    public ProdutoResponse reporEstoque(Long id, int quantidade, BigDecimal custoTotal) {
         Produto produto = encontrar(id);
         produto.reporEstoque(quantidade);
+        if (custoTotal != null) {
+            lancamentoService.lancarCompraDeEstoque(
+                    "Reposição de " + quantidade + " un. de " + produto.getNome(), custoTotal);
+        }
         return ProdutoResponse.de(repository.save(produto));
     }
 

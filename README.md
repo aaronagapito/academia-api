@@ -1,8 +1,8 @@
 # Academia API
 
-API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas, os agendamentos e as vendas da lanchonete e da loja, e será expandido, em etapas, para o controle financeiro.
+API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas, os agendamentos, as vendas da lanchonete e da loja e o controle financeiro, com balanço mensal.
 
-**Status:** em desenvolvimento. As Etapas 1 (gestão de clientes), 2 (salas e aulas), 3 (agendamentos) e 4 (lanchonete, loja e vendas) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
+**Status:** em desenvolvimento. As Etapas 1 a 5 (clientes, salas e aulas, agendamentos, lanchonete e loja, e financeiro) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
 
 ---
 
@@ -143,6 +143,19 @@ O controller valida o formato dos dados recebidos e delega o processamento ao se
 | `itens` | List&lt;ItemVenda&gt; | Produtos vendidos, cada um com quantidade e preço unitário |
 | `valorTotal` | BigDecimal | Calculado a partir dos itens (não armazenado) |
 
+### Lançamento
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | Long | Identificador gerado automaticamente pelo banco |
+| `categoria` | Enum | Receitas: `MENSALIDADE`, `OUTRA_RECEITA`. Despesas: `ALUGUEL`, `ENERGIA`, `AGUA`, `SALARIOS`, `MANUTENCAO`, `COMPRA_ESTOQUE`, `MARKETING`, `OUTRA_DESPESA` |
+| `tipo` | Enum | `RECEITA` ou `DESPESA`, derivado da categoria (não armazenado) |
+| `descricao` | String | Descrição do lançamento |
+| `valor` | BigDecimal | Valor |
+| `data` | LocalDate | Data de competência |
+| `cliente` | Cliente | Cliente que pagou (apenas mensalidades) |
+| `mesReferencia` | String | Mês pago, no formato `AAAA-MM` (apenas mensalidades) |
+
 Relacionamentos:
 
 ```
@@ -196,6 +209,13 @@ Produto 1 ──── N ItemVenda N ──────────── 1 Vend
 | RN24 | A quantidade em estoque não pode ser editada diretamente: ela só muda por vendas, cancelamentos e reposições, de forma que todo movimento tenha uma origem. |
 | RN25 | Produtos com estoque abaixo do mínimo são sinalizados (`abaixoDoMinimo`) e podem ser listados como alerta de reposição. |
 | RN26 | O cliente é opcional na venda; quando informado, deve estar ativo. |
+| RN27 | O tipo de um lançamento (receita ou despesa) é determinado pela categoria, o que impede, por exemplo, registrar um aluguel como receita. |
+| RN28 | A mensalidade só pode ser paga por clientes ativos do plano mensal, uma única vez para cada mês de referência. O valor é configurável (padrão R$ 120,00). |
+| RN29 | Mensalidades são registradas apenas pelo endpoint próprio, que exige o cliente e o mês de referência. |
+| RN30 | Meses anteriores são considerados fechados: só é possível registrar ou excluir lançamentos com data no mês atual, e não são aceitas datas futuras. Assim, um balanço já apresentado não é alterado depois. |
+| RN31 | Ao repor o estoque, o custo da compra pode ser informado; nesse caso, ele é lançado automaticamente como despesa de `COMPRA_ESTOQUE`. |
+| RN32 | No balanço, o pagamento de um agendamento é contabilizado no mês da confirmação, e o reembolso é descontado no mês do cancelamento. Vendas canceladas não geram receita. |
+| RN33 | Receitas de agendamentos e vendas não são duplicadas em lançamentos: o balanço as calcula diretamente a partir dos próprios registros. |
 
 ## Endpoints
 
@@ -227,12 +247,18 @@ URL base: `http://localhost:8080`
 | `GET` | `/produtos/{id}` | Retorna um produto | `200`, `404` |
 | `POST` | `/produtos` | Cadastra um produto | `201`, `400` |
 | `PUT` | `/produtos/{id}` | Altera nome, setor, preço e estoque mínimo | `200`, `400`, `404` |
-| `PATCH` | `/produtos/{id}/reposicao` | Adiciona unidades ao estoque | `200`, `400`, `404` |
+| `PATCH` | `/produtos/{id}/reposicao` | Adiciona unidades ao estoque e, opcionalmente, lança o custo da compra como despesa | `200`, `400`, `404` |
 | `DELETE` | `/produtos/{id}` | Desativa um produto | `204`, `404` |
 | `GET` | `/vendas` | Lista as vendas (filtro opcional `data`) | `200` |
 | `GET` | `/vendas/{id}` | Retorna uma venda com seus itens | `200`, `404` |
 | `POST` | `/vendas` | Registra uma venda e baixa o estoque | `201`, `400`, `404` |
 | `PATCH` | `/vendas/{id}/cancelar` | Cancela a venda e devolve os produtos ao estoque | `200`, `400`, `404` |
+| `GET` | `/lancamentos` | Lista os lançamentos de um mês (filtros opcionais `mes=AAAA-MM` e `tipo`) | `200`, `400` |
+| `POST` | `/lancamentos` | Registra uma despesa ou outra receita | `201`, `400` |
+| `DELETE` | `/lancamentos/{id}` | Exclui um lançamento do mês atual | `204`, `400`, `404` |
+| `POST` | `/mensalidades` | Registra o pagamento de uma mensalidade | `201`, `400`, `404` |
+| `GET` | `/mensalidades/pendentes` | Lista os clientes mensais que não pagaram o mês (filtro opcional `mes`) | `200`, `400` |
+| `GET` | `/balanco` | Gera o balanço financeiro de um mês (filtro opcional `mes`; padrão: mês atual) | `200`, `400` |
 
 ### Exemplo: cadastro de cliente
 
@@ -355,6 +381,43 @@ Resposta (`201 Created`):
 }
 ```
 
+### Exemplo: balanço mensal
+
+```http
+GET /balanco?mes=2026-12
+```
+
+Resposta (`200 OK`):
+
+```json
+{
+  "mes": "2026-12",
+  "receitas": {
+    "mensalidades": 240.00,
+    "agendamentosDiaria": 60.00,
+    "reembolsosAgendamentos": 15.00,
+    "vendasLanchonete": 29.50,
+    "vendasLoja": 25.00,
+    "outrasReceitas": 200.00,
+    "total": 539.50
+  },
+  "despesas": {
+    "porCategoria": {
+      "ALUGUEL": 1200.00,
+      "ENERGIA": 280.00,
+      "AGUA": 90.00,
+      "MANUTENCAO": 150.00,
+      "COMPRA_ESTOQUE": 90.00
+    },
+    "total": 1810.00
+  },
+  "resultado": -1270.50,
+  "situacao": "PREJUIZO"
+}
+```
+
+O total de receitas soma todas as origens e subtrai os reembolsos. O resultado é a diferença entre receitas e despesas, e a situação indica `LUCRO`, `PREJUIZO` ou `EQUILIBRIO`.
+
 O arquivo [`api.http`](api.http) reúne exemplos de todas as requisições, incluindo os casos de erro, e pode ser executado diretamente no VS Code com a extensão REST Client.
 
 ## Tratamento de erros
@@ -413,6 +476,12 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Estoque protegido pela entidade.** A quantidade em estoque só pode ser alterada pelos métodos `baixarEstoque` e `reporEstoque` da classe `Produto`, que impedem saldo negativo. Não há setter para esse campo, e a API de alteração de produto não o modifica.
 
+**Balanço calculado a partir dos fatos.** O balanço não depende de um registro paralelo de receitas: ele lê os agendamentos confirmados, os reembolsos, as vendas concluídas e os lançamentos do mês. Cada valor tem uma única origem, o que evita divergências entre o caixa e as operações.
+
+**Categoria determina o tipo.** O `enum CategoriaLancamento` associa cada categoria a `RECEITA` ou `DESPESA`. O tipo não é informado pelo usuário, e por isso não pode ser registrado de forma inconsistente.
+
+**Fechamento de mês.** A restrição de alterar apenas lançamentos do mês corrente simula o fechamento contábil, comum em sistemas financeiros: números já reportados não mudam retroativamente.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
@@ -433,7 +502,7 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas, quatro aulas marcadas para o dia seguinte, dois agendamentos (um confirmado e um preliminar), sete produtos (um deles abaixo do estoque mínimo) e uma venda.
+Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas, quatro aulas marcadas para o dia seguinte, dois agendamentos (um confirmado e um preliminar), sete produtos (um deles abaixo do estoque mínimo), uma venda, a mensalidade de uma cliente e três despesas fixas do mês atual.
 
 | Recurso | Endereço |
 |---|---|
@@ -443,6 +512,7 @@ Após a inicialização, a API estará disponível em `http://localhost:8080`. A
 | Agendamentos | http://localhost:8080/agendamentos |
 | Produtos | http://localhost:8080/produtos |
 | Vendas | http://localhost:8080/vendas |
+| Balanço do mês | http://localhost:8080/balanco |
 | Console do banco H2 | http://localhost:8080/h2-console |
 
 Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuário `sa` e a senha em branco.
@@ -455,8 +525,8 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 2 | Salas e aulas: quatro salas fixas, grade de horários e prevenção de conflitos | Concluída |
 | 3 | Agendamentos: reserva preliminar, confirmação com pagamento, controle de vagas e cancelamento com reembolso | Concluída |
 | 4 | Lanchonete e loja: cadastro de produtos, controle de estoque, alerta de reposição e registro de vendas | Concluída |
-| 5 | Financeiro: receitas, despesas e balanço mensal | Planejada |
-| 6 | Infraestrutura: PostgreSQL, Docker, testes automatizados e documentação com Swagger/OpenAPI | Planejada |
+| 5 | Financeiro: despesas, mensalidades, pendências de pagamento e balanço mensal | Concluída |
+| 6 | Infraestrutura e segurança: PostgreSQL, Docker, testes automatizados, documentação com Swagger/OpenAPI e autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Planejada |
 | 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades | Planejada |
 
 ## Autor

@@ -231,3 +231,63 @@ Content-Type: application/json
 
 ### Cancelar venda (devolve os produtos ao estoque)
 PATCH http://localhost:8080/vendas/1/cancelar
+
+### ============================ FINANCEIRO ============================
+
+### Balanço do mês atual
+GET http://localhost:8080/balanco
+
+### Balanço de um mês específico
+GET http://localhost:8080/balanco?mes=2026-12
+
+### Lançamentos do mês atual
+GET http://localhost:8080/lancamentos
+
+### Só as despesas de um mês
+GET http://localhost:8080/lancamentos?mes=2026-12&tipo=DESPESA
+
+### Registrar despesa (use a data de hoje)
+POST http://localhost:8080/lancamentos
+Content-Type: application/json
+
+{
+  "categoria": "MANUTENCAO",
+  "descricao": "Troca do cabo de uma bicicleta de spinning",
+  "valor": 150.00,
+  "data": "2026-12-19"
+}
+
+### Registrar outra receita
+POST http://localhost:8080/lancamentos
+Content-Type: application/json
+
+{
+  "categoria": "OUTRA_RECEITA",
+  "descricao": "Aluguel da sala de fit dance para evento",
+  "valor": 200.00,
+  "data": "2026-12-19"
+}
+
+### Excluir lançamento feito por engano (só no mês atual)
+DELETE http://localhost:8080/lancamentos/5
+
+### Pagar mensalidade (cliente do plano MENSAL)
+POST http://localhost:8080/mensalidades
+Content-Type: application/json
+
+{
+  "clienteId": 3,
+  "mesReferencia": "2026-12"
+}
+
+### Clientes mensais que ainda não pagaram o mês
+GET http://localhost:8080/mensalidades/pendentes?mes=2026-12
+
+### Repor estoque lançando o custo da compra como despesa
+PATCH http://localhost:8080/produtos/4/reposicao
+Content-Type: application/json
+
+{
+  "quantidade": 20,
+  "custoTotal": 90.00
+}

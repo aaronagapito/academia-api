@@ -28,7 +28,7 @@ import java.util.List;
  * GET    /produtos/{id}                   -> busca um produto
  * POST   /produtos                        -> cadastra
  * PUT    /produtos/{id}                   -> altera nome, setor, preço e estoque mínimo
- * PATCH  /produtos/{id}/reposicao         -> soma unidades ao estoque
+ * PATCH  /produtos/{id}/reposicao         -> soma unidades ao estoque (e lança o custo, se informado)
  * DELETE /produtos/{id}                   -> desativa
  */
 @RestController
@@ -65,7 +65,7 @@ public class ProdutoController {
 
     @PatchMapping("/{id}/reposicao")
     public ProdutoResponse repor(@PathVariable Long id, @RequestBody @Valid ReposicaoRequest dados) {
-        return service.reporEstoque(id, dados.quantidade());
+        return service.reporEstoque(id, dados.quantidade(), dados.custoTotal());
     }
 
     @DeleteMapping("/{id}")
