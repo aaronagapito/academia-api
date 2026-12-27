@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  *
  * - Toda requisição precisa de usuário e senha (HTTP Basic), exceto a documentação
  *   e a verificação de saúde (/actuator/health).
- * - Despesas, balanço, usuários, capacidade das salas e cadastro/reposição de
+ * - Despesas, balanço, relatórios, usuários, capacidade das salas e cadastro/reposição de
  *   produtos são exclusivos do ADMINISTRADOR (regra do sistema original).
  * - O FUNCIONARIO opera o dia a dia: clientes, aulas, agendamentos, vendas e mensalidades.
  */
@@ -51,6 +51,7 @@ public class SecurityConfig {
                         .requestMatchers("/usuarios/**").hasRole(ADMIN)
                         .requestMatchers("/lancamentos/**").hasRole(ADMIN)
                         .requestMatchers("/balanco/**").hasRole(ADMIN)
+                        .requestMatchers("/relatorios/**").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.PATCH, "/salas/*/capacidade").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.POST, "/produtos").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.PUT, "/produtos/*").hasRole(ADMIN)
