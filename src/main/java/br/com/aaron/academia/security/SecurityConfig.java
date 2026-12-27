@@ -19,7 +19,8 @@ import java.time.LocalDateTime;
 /**
  * Regras de segurança da API.
  *
- * - Toda requisição precisa de usuário e senha (HTTP Basic), exceto a documentação.
+ * - Toda requisição precisa de usuário e senha (HTTP Basic), exceto a documentação
+ *   e a verificação de saúde (/actuator/health).
  * - Despesas, balanço, usuários, capacidade das salas e cadastro/reposição de
  *   produtos são exclusivos do ADMINISTRADOR (regra do sistema original).
  * - O FUNCIONARIO opera o dia a dia: clientes, aulas, agendamentos, vendas e mensalidades.
@@ -38,8 +39,9 @@ public class SecurityConfig {
                 // Permite que o console do H2 (que usa frames) abra no navegador
                 .headers(cabecalhos -> cabecalhos.frameOptions(frame -> frame.sameOrigin()))
                 .authorizeHttpRequests(regras -> regras
-                        // Documentação e console do banco: abertos
+                        // Documentação, console do banco e verificação de saúde: abertos
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/h2-console/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 
                         // Qualquer usuário logado pode ver o próprio perfil e trocar a própria senha
                         .requestMatchers(HttpMethod.GET, "/usuarios/me").authenticated()

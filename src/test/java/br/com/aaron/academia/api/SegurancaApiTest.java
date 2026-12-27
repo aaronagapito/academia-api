@@ -43,6 +43,14 @@ class SegurancaApiTest extends TesteDeApi {
     }
 
     @Test
+    @DisplayName("A verificação de saúde é pública e indica que a API está no ar")
+    void saudePublica() throws Exception {
+        semAutenticacao().perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
     @DisplayName("O funcionário acessa clientes, aulas, agendamentos e vendas")
     void funcionarioAcessaODiaADia() throws Exception {
         MockMvc mvcSemLogin = semAutenticacao();
