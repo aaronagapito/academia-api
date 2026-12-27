@@ -10,6 +10,8 @@ import br.com.aaron.academia.model.Lancamento;
 import br.com.aaron.academia.model.Produto;
 import br.com.aaron.academia.model.Venda;
 import br.com.aaron.academia.model.Sala;
+import br.com.aaron.academia.model.Setor;
+import br.com.aaron.academia.model.TipoPlano;
 import br.com.aaron.academia.model.TipoSala;
 import br.com.aaron.academia.model.Usuario;
 import br.com.aaron.academia.repository.AgendamentoRepository;
@@ -21,6 +23,7 @@ import br.com.aaron.academia.repository.SalaRepository;
 import br.com.aaron.academia.repository.UsuarioRepository;
 import br.com.aaron.academia.repository.VendaRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -31,14 +34,18 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 
 /**
- * Cria usuários, aulas, agendamentos, uma venda e lançamentos financeiros de exemplo
- * sempre que a aplicação inicia.
+ * Dados de demonstração: usuários, clientes, produtos, aulas, agendamentos,
+ * uma venda e lançamentos financeiros.
  *
- * Os clientes, as salas e os produtos vêm do arquivo data.sql. As aulas ficam aqui
- * porque precisam de datas futuras: elas são marcadas para "amanhã",
- * contando a partir do dia em que o projeto é executado.
+ * Só roda com o perfil "demo" (ativo por padrão no desenvolvimento), para que
+ * um banco de produção nunca receba dados fictícios. As salas não estão aqui
+ * porque fazem parte da estrutura do sistema e são criadas pela migration V2.
+ *
+ * As aulas são marcadas para "amanhã", contando a partir do dia em que o
+ * projeto é executado, para que sempre estejam no futuro.
  */
 @Component
+@Profile("demo")
 public class CargaInicial implements CommandLineRunner {
 
     private final SalaRepository salaRepository;
@@ -70,16 +77,32 @@ public class CargaInicial implements CommandLineRunner {
     @Override
     public void run(String... args) {
         // Usuários de demonstração (senhas fictícias, apenas para testar a API)
-        if (usuarioRepository.count() == 0) {
+        if (!usuarioRepository.existsByLogin("admin")) {
             usuarioRepository.save(new Usuario("Administrador", "admin",
                     codificadorDeSenha.encode("admin123"), Perfil.ADMINISTRADOR));
+        }
+        if (!usuarioRepository.existsByLogin("recepcao")) {
             usuarioRepository.save(new Usuario("Recepção", "recepcao",
                     codificadorDeSenha.encode("recepcao123"), Perfil.FUNCIONARIO));
         }
 
-        if (aulaRepository.count() > 0) {
-            return; // já existem aulas, não precisa criar
+        if (clienteRepository.count() > 0) {
+            return; // o banco já tem dados (ex.: PostgreSQL de uma execução anterior)
         }
+
+        // Clientes de exemplo (dados inventados)
+        Cliente ana = clienteRepository.save(new Cliente("Ana Souza", "11122233344", "38999990001", "ana@email.com", TipoPlano.MENSAL));
+        Cliente bruno = clienteRepository.save(new Cliente("Bruno Lima", "22233344455", "38999990002", "bruno@email.com", TipoPlano.DIARIA));
+        clienteRepository.save(new Cliente("Carla Mendes", "33344455566", "38999990003", "carla@email.com", TipoPlano.MENSAL));
+
+        // Produtos da lanchonete e da loja (o suco começa abaixo do estoque mínimo)
+        Produto agua = produtoRepository.save(new Produto("Água mineral 500 ml", Setor.LANCHONETE, new BigDecimal("3.00"), 48, 12));
+        Produto barra = produtoRepository.save(new Produto("Barra de proteína", Setor.LANCHONETE, new BigDecimal("8.50"), 20, 5));
+        produtoRepository.save(new Produto("Açaí 300 ml", Setor.LANCHONETE, new BigDecimal("14.00"), 15, 5));
+        produtoRepository.save(new Produto("Suco natural 400 ml", Setor.LANCHONETE, new BigDecimal("9.00"), 3, 5));
+        produtoRepository.save(new Produto("Garrafa squeeze", Setor.LOJA, new BigDecimal("25.00"), 10, 3));
+        produtoRepository.save(new Produto("Toalha de academia", Setor.LOJA, new BigDecimal("35.00"), 6, 2));
+        produtoRepository.save(new Produto("Luva de treino", Setor.LOJA, new BigDecimal("49.90"), 4, 2));
 
         LocalDate amanha = LocalDate.now().plusDays(1);
 
@@ -95,8 +118,6 @@ public class CargaInicial implements CommandLineRunner {
         // Agendamentos de exemplo: a Ana (plano mensal) já confirmou o Pilates;
         // o Bruno (diária) reservou o Spinning, mas ainda não confirmou
         LocalDateTime agora = LocalDateTime.now();
-        Cliente ana = clienteRepository.findById(1L).orElseThrow();
-        Cliente bruno = clienteRepository.findById(2L).orElseThrow();
 
         Agendamento agendamentoAna = new Agendamento(ana, pilatesManha, agora);
         agendamentoAna.confirmar(BigDecimal.ZERO, agora);
@@ -105,8 +126,6 @@ public class CargaInicial implements CommandLineRunner {
         agendamentoRepository.save(new Agendamento(bruno, spinningManha, agora));
 
         // Venda de exemplo na lanchonete: a Ana levou 2 águas e 1 barra de proteína
-        Produto agua = produtoRepository.findById(1L).orElseThrow();
-        Produto barra = produtoRepository.findById(2L).orElseThrow();
         Venda venda = new Venda(ana, FormaPagamento.PIX, agora);
         venda.adicionarItem(agua, 2);
         venda.adicionarItem(barra, 1);
