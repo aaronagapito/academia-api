@@ -13,6 +13,8 @@ import org.springframework.web.context.WebApplicationContext;
 import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -25,6 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * Cada teste cria os próprios dados (clientes com CPF único, aulas em dias
  * diferentes), para que os testes não dependam uns dos outros.
+ *
+ * As requisições passam pelas regras de segurança e, por padrão, são feitas
+ * como administrador. Os testes de permissão usam o método semAutenticacao().
  */
 @SpringBootTest
 abstract class TesteDeApi {
@@ -44,7 +49,17 @@ abstract class TesteDeApi {
 
     @BeforeEach
     void configurarMockMvc() {
-        mvc = MockMvcBuilders.webAppContextSetup(contexto).build();
+        mvc = MockMvcBuilders.webAppContextSetup(contexto)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(httpBasic("admin", "admin123")))
+                .build();
+    }
+
+    // MockMvc sem usuário padrão: cada requisição decide se envia login (testes de segurança)
+    MockMvc semAutenticacao() {
+        return MockMvcBuilders.webAppContextSetup(contexto)
+                .apply(springSecurity())
+                .build();
     }
 
     // ---------- requisições ----------
