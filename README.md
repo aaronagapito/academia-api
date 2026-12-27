@@ -21,9 +21,10 @@ API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 
 9. [Tratamento de erros](#tratamento-de-erros)
 10. [Decisões técnicas](#decisões-técnicas)
 11. [Testes automatizados](#testes-automatizados)
-12. [Como executar](#como-executar)
-13. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
-14. [Autor](#autor)
+12. [Banco de dados e perfis de execução](#banco-de-dados-e-perfis-de-execução)
+13. [Como executar](#como-executar)
+14. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
+15. [Autor](#autor)
 
 ---
 
@@ -49,7 +50,8 @@ Este projeto é a evolução de um sistema desenvolvido na disciplina de Program
 | Framework | Spring Boot (Spring Web MVC, Spring Data JPA, Bean Validation) |
 | Segurança | Spring Security (HTTP Basic, BCrypt, controle de acesso por perfil) |
 | Persistência | JPA / Hibernate |
-| Banco de dados | H2 em memória (ambiente de desenvolvimento) |
+| Banco de dados | PostgreSQL (produção) e H2 em memória (desenvolvimento e testes) |
+| Migrations | Flyway |
 | Documentação | springdoc-openapi (OpenAPI 3 e Swagger UI) |
 | Testes | JUnit 5, AssertJ, MockMvc |
 | Integração contínua | GitHub Actions |
@@ -543,7 +545,11 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
-**Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
+**Esquema versionado com Flyway.** As tabelas são definidas em scripts SQL numerados, em vez de geradas pelo Hibernate. Assim, a estrutura do banco tem histórico, é revisada no pull request como qualquer código e evolui em produção de forma controlada, sem alterações automáticas.
+
+**Dados de demonstração separados por perfil.** Os dados fictícios ficam no perfil `demo`, que nunca é ativado em produção. Já as salas, que são parte da estrutura do sistema, vêm de uma migration e existem em todos os ambientes.
+
+**H2 no desenvolvimento, PostgreSQL em produção.** O H2 permite clonar e executar o projeto sem instalar nada. Para garantir que essa conveniência não esconda diferenças entre os bancos, a integração contínua executa todos os testes também contra um PostgreSQL real.
 
 ## Testes automatizados
 
@@ -566,7 +572,37 @@ mvnw.cmd test
 
 ### Integração contínua
 
-A cada `push` ou pull request na branch `main`, o GitHub Actions compila o projeto e executa todos os testes em um ambiente limpo (Ubuntu com Java 17), conforme o arquivo [`.github/workflows/ci.yml`](.github/workflows/ci.yml). O selo no topo deste documento indica o resultado da execução mais recente. Alterações que quebrem alguma regra de negócio são identificadas antes de serem incorporadas à branch principal.
+A cada `push` ou pull request na branch `main`, o GitHub Actions compila o projeto e executa todos os testes em um ambiente limpo (Ubuntu com Java 17), conforme o arquivo [`.github/workflows/ci.yml`](.github/workflows/ci.yml). A suíte roda duas vezes, em paralelo: uma com o H2, como no desenvolvimento, e outra com um **PostgreSQL 17 real**, como em produção, o que valida as migrations e as consultas no banco definitivo. O selo no topo deste documento indica o resultado da execução mais recente. Alterações que quebrem alguma regra de negócio são identificadas antes de serem incorporadas à branch principal.
+
+## Banco de dados e perfis de execução
+
+O esquema do banco é criado e versionado pelo **Flyway**, a partir de scripts SQL em [`src/main/resources/db/migration`](src/main/resources/db/migration). O Hibernate não altera tabelas (`ddl-auto=none`): toda mudança de estrutura entra como uma nova migration, que fica registrada no histórico do Git e é aplicada da mesma forma em qualquer ambiente.
+
+| Migration | Conteúdo |
+|---|---|
+| `V1__cria_tabelas.sql` | Tabelas, chaves estrangeiras, restrições de unicidade e índices das consultas mais frequentes |
+| `V2__insere_salas.sql` | As quatro salas fixas da academia, que fazem parte da estrutura do sistema |
+
+A aplicação possui três perfis:
+
+| Perfil | Finalidade |
+|---|---|
+| `dev` | Desenvolvimento: banco H2 em memória e console do H2. Não exige instalação de banco. |
+| `demo` | Carrega os dados de demonstração (usuários, clientes, produtos, aulas, agendamentos, venda e lançamentos). |
+| `prod` | Produção: PostgreSQL, com conexão definida por variáveis de ambiente. Sem dados de demonstração. |
+
+Sem nenhum perfil informado, a aplicação usa `dev,demo`. Para produção:
+
+```bash
+export SPRING_PROFILES_ACTIVE=prod
+export DB_URL=jdbc:postgresql://localhost:5432/academia
+export DB_USUARIO=academia
+export DB_SENHA=********
+export ACADEMIA_ADMIN_SENHA=********   # senha do administrador criado no primeiro acesso
+./mvnw spring-boot:run
+```
+
+No perfil `prod`, nenhuma credencial fica no código: os dados do banco e a senha inicial do administrador vêm do ambiente, e a aplicação não inicia sem eles.
 
 ## Como executar
 
@@ -613,7 +649,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 6.2 | Testes automatizados das regras de negócio e dos endpoints | Concluída |
 | 6.3 | Integração contínua com GitHub Actions | Concluída |
 | 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Concluída |
-| 6.5 | Banco PostgreSQL com versionamento de esquema | Planejada |
+| 6.5 | Banco PostgreSQL com versionamento de esquema (Flyway) e perfis de execução | Concluída |
 | 6.6 | Empacotamento com Docker | Planejada |
 | 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades | Planejada |
 
