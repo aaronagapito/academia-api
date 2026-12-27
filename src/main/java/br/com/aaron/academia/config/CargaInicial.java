@@ -5,19 +5,23 @@ import br.com.aaron.academia.model.Aula;
 import br.com.aaron.academia.model.CategoriaLancamento;
 import br.com.aaron.academia.model.Cliente;
 import br.com.aaron.academia.model.FormaPagamento;
+import br.com.aaron.academia.model.Perfil;
 import br.com.aaron.academia.model.Lancamento;
 import br.com.aaron.academia.model.Produto;
 import br.com.aaron.academia.model.Venda;
 import br.com.aaron.academia.model.Sala;
 import br.com.aaron.academia.model.TipoSala;
+import br.com.aaron.academia.model.Usuario;
 import br.com.aaron.academia.repository.AgendamentoRepository;
 import br.com.aaron.academia.repository.AulaRepository;
 import br.com.aaron.academia.repository.ClienteRepository;
 import br.com.aaron.academia.repository.LancamentoRepository;
 import br.com.aaron.academia.repository.ProdutoRepository;
 import br.com.aaron.academia.repository.SalaRepository;
+import br.com.aaron.academia.repository.UsuarioRepository;
 import br.com.aaron.academia.repository.VendaRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -27,7 +31,7 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 
 /**
- * Cria aulas, agendamentos, uma venda e lançamentos financeiros de exemplo
+ * Cria usuários, aulas, agendamentos, uma venda e lançamentos financeiros de exemplo
  * sempre que a aplicação inicia.
  *
  * Os clientes, as salas e os produtos vêm do arquivo data.sql. As aulas ficam aqui
@@ -44,11 +48,14 @@ public class CargaInicial implements CommandLineRunner {
     private final ProdutoRepository produtoRepository;
     private final VendaRepository vendaRepository;
     private final LancamentoRepository lancamentoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder codificadorDeSenha;
 
     public CargaInicial(SalaRepository salaRepository, AulaRepository aulaRepository,
                         ClienteRepository clienteRepository, AgendamentoRepository agendamentoRepository,
                         ProdutoRepository produtoRepository, VendaRepository vendaRepository,
-                        LancamentoRepository lancamentoRepository) {
+                        LancamentoRepository lancamentoRepository, UsuarioRepository usuarioRepository,
+                        PasswordEncoder codificadorDeSenha) {
         this.salaRepository = salaRepository;
         this.aulaRepository = aulaRepository;
         this.clienteRepository = clienteRepository;
@@ -56,10 +63,20 @@ public class CargaInicial implements CommandLineRunner {
         this.produtoRepository = produtoRepository;
         this.vendaRepository = vendaRepository;
         this.lancamentoRepository = lancamentoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.codificadorDeSenha = codificadorDeSenha;
     }
 
     @Override
     public void run(String... args) {
+        // Usuários de demonstração (senhas fictícias, apenas para testar a API)
+        if (usuarioRepository.count() == 0) {
+            usuarioRepository.save(new Usuario("Administrador", "admin",
+                    codificadorDeSenha.encode("admin123"), Perfil.ADMINISTRADOR));
+            usuarioRepository.save(new Usuario("Recepção", "recepcao",
+                    codificadorDeSenha.encode("recepcao123"), Perfil.FUNCIONARIO));
+        }
+
         if (aulaRepository.count() > 0) {
             return; // já existem aulas, não precisa criar
         }
