@@ -4,7 +4,7 @@
 
 API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas, os agendamentos, as vendas da lanchonete e da loja e o controle financeiro, com balanço mensal.
 
-**Status:** em desenvolvimento. As funcionalidades de negócio (Etapas 1 a 5) e a infraestrutura (Etapa 6: documentação, testes, integração contínua, segurança, PostgreSQL e Docker) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
+**Status:** em desenvolvimento. As funcionalidades de negócio (Etapas 1 a 5), a infraestrutura (Etapa 6: documentação, testes, integração contínua, segurança, PostgreSQL e Docker) e os relatórios gerenciais (Etapa 7) estão concluídos. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
 
 ---
 
@@ -232,6 +232,11 @@ Produto 1 ──── N ItemVenda N ──────────── 1 Vend
 | RN34 | Despesas, balanço, gestão de usuários, capacidade das salas e cadastro e reposição de produtos são restritos ao perfil administrador. |
 | RN35 | O login de cada usuário é único. Usuários não são excluídos, e sim desativados; um usuário desativado não consegue se autenticar. |
 | RN36 | A troca de senha exige a senha atual. O administrador não pode desativar o próprio usuário. |
+| RN37 | A taxa de ocupação de uma sala é a razão entre as vagas ocupadas (agendamentos preliminares ou confirmados) e as vagas ofertadas (capacidade da sala multiplicada pelo número de aulas ativas do mês). Agendamentos cancelados não ocupam vaga. |
+| RN38 | Os relatórios financeiros seguem os mesmos critérios do balanço (RN32): a soma da receita líquida por modalidade é igual à receita de agendamentos menos os reembolsos do balanço do mesmo mês. |
+| RN39 | Na comparação entre planos, a receita da diária corresponde aos agendamentos confirmados com valor pago, descontados os reembolsos; a receita do plano mensal corresponde às mensalidades registradas no mês. |
+| RN40 | O ranking de produtos considera apenas vendas concluídas, usa o preço registrado no momento da venda e ordena por quantidade vendida, receita e nome. O limite do ranking vai de 1 a 50 itens. |
+| RN41 | Os relatórios gerenciais são restritos ao perfil administrador. |
 
 ## Autenticação e perfis de acesso
 
@@ -248,6 +253,7 @@ O sistema possui dois perfis, conforme a especificação original da academia:
 | Cadastro, alteração e reposição de produtos | Não | Sim |
 | Alteração da capacidade das salas | Não | Sim |
 | Despesas, lançamentos e balanço mensal | Não | Sim |
+| Relatórios gerenciais | Não | Sim |
 | Gestão de usuários | Não | Sim |
 
 Requisições sem credenciais ou com senha incorreta recebem `401 Unauthorized`; requisições de um perfil sem permissão recebem `403 Forbidden`. Ambas seguem o mesmo formato JSON de erro do restante da API.
@@ -313,6 +319,10 @@ A documentação interativa, gerada automaticamente a partir do código, fica di
 | `POST` | `/mensalidades` | Registra o pagamento de uma mensalidade | `201`, `400`, `404` |
 | `GET` | `/mensalidades/pendentes` | Lista os clientes mensais que não pagaram o mês (filtro opcional `mes`) | `200`, `400` |
 | `GET` | `/balanco` | Gera o balanço financeiro de um mês (filtro opcional `mes`; padrão: mês atual) | `200`, `400` |
+| `GET` | `/relatorios/ocupacao` | Taxa de ocupação de cada sala no mês (filtro opcional `mes`) | `200`, `400` |
+| `GET` | `/relatorios/receita-por-modalidade` | Receita bruta, reembolsos e receita líquida dos agendamentos por sala (filtro opcional `mes`) | `200`, `400` |
+| `GET` | `/relatorios/planos` | Comparação entre os planos diária e mensal: clientes ativos, pagamentos, receita, média por cliente e participação (filtro opcional `mes`) | `200`, `400` |
+| `GET` | `/relatorios/produtos-mais-vendidos` | Ranking dos produtos mais vendidos (filtros opcionais `mes` e `limite`, padrão 10) | `200`, `400` |
 
 ### Exemplo: cadastro de cliente
 
@@ -472,6 +482,32 @@ Resposta (`200 OK`):
 
 O total de receitas soma todas as origens e subtrai os reembolsos. O resultado é a diferença entre receitas e despesas, e a situação indica `LUCRO`, `PREJUIZO` ou `EQUILIBRIO`.
 
+### Exemplo: ocupação das salas
+
+```http
+GET /relatorios/ocupacao?mes=2026-12
+```
+
+Resposta (`200 OK`):
+
+```json
+{
+  "mes": "2026-12",
+  "salas": [
+    { "salaId": 1, "sala": "Spinning",   "capacidade": 15, "aulas": 8,  "vagasOfertadas": 120, "vagasOcupadas": 87,  "taxaOcupacao": 72.5 },
+    { "salaId": 2, "sala": "Musculação", "capacidade": 30, "aulas": 10, "vagasOfertadas": 300, "vagasOcupadas": 186, "taxaOcupacao": 62.0 },
+    { "salaId": 3, "sala": "Fit Dance",  "capacidade": 20, "aulas": 6,  "vagasOfertadas": 120, "vagasOcupadas": 102, "taxaOcupacao": 85.0 },
+    { "salaId": 4, "sala": "Pilates",    "capacidade": 10, "aulas": 4,  "vagasOfertadas": 40,  "vagasOcupadas": 38,  "taxaOcupacao": 95.0 }
+  ],
+  "totalAulas": 28,
+  "totalVagasOfertadas": 580,
+  "totalVagasOcupadas": 413,
+  "taxaOcupacaoGeral": 71.2
+}
+```
+
+No exemplo, o Pilates opera quase lotado (95%), o que indica demanda para novas turmas, enquanto a Musculação tem a menor ocupação. Os percentuais têm uma casa decimal; uma sala sem aulas no mês aparece com taxa `0.0`.
+
 O arquivo [`api.http`](api.http) reúne exemplos de todas as requisições, incluindo os casos de erro, e pode ser executado diretamente no VS Code com a extensão REST Client.
 
 ## Tratamento de erros
@@ -550,6 +586,8 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Verificação de saúde pública.** O Actuator expõe apenas `/actuator/health`, sem detalhes internos. O endpoint é usado pelo teste de fumaça do CI e permite que orquestradores e servidores saibam se a API está no ar sem precisar de credenciais.
 
+**Relatórios coerentes com o balanço.** Os relatórios financeiros reutilizam os critérios de contabilização do balanço (mês da confirmação para pagamentos e mês do cancelamento para reembolsos). Um teste automatizado verifica que a receita líquida por modalidade coincide com o balanço do mesmo mês, para que os números apresentados à gestão nunca se contradigam.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Esquema versionado com Flyway.** As tabelas são definidas em scripts SQL numerados, em vez de geradas pelo Hibernate. Assim, a estrutura do banco tem histórico, é revisada no pull request como qualquer código e evolui em produção de forma controlada, sem alterações automáticas.
@@ -560,12 +598,12 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 ## Testes automatizados
 
-O projeto possui 66 testes, organizados em dois níveis:
+O projeto possui 75 testes, organizados em dois níveis:
 
 | Nível | Classes | O que verificam |
 |---|---|---|
 | Unidade | `AgendamentoTest`, `AulaTest`, `ProdutoTest`, `VendaTest` | As regras implementadas nas entidades, sem Spring e sem banco: cálculo de reembolso (incluindo o limite exato de 3 dias), transições de status, sobreposição de horários, controle de estoque e preço congelado na venda. |
-| Integração | `ClienteApiTest`, `AulaApiTest`, `AgendamentoApiTest`, `VendaApiTest`, `FinanceiroApiTest`, `SegurancaApiTest` | Os endpoints com a aplicação completa e o banco H2, por meio do MockMvc e das regras de segurança: códigos HTTP, mensagens de erro, validações, atomicidade da venda, reflexo das operações no balanço mensal, autenticação e permissões de cada perfil. |
+| Integração | `ClienteApiTest`, `AulaApiTest`, `AgendamentoApiTest`, `VendaApiTest`, `FinanceiroApiTest`, `RelatorioApiTest`, `SegurancaApiTest` | Os endpoints com a aplicação completa e o banco H2, por meio do MockMvc e das regras de segurança: códigos HTTP, mensagens de erro, validações, atomicidade da venda, reflexo das operações no balanço mensal e nos relatórios, autenticação e permissões de cada perfil. |
 
 Os testes de integração criam os próprios dados (clientes com CPF único e aulas em dias distintos), de modo que cada teste é independente da ordem de execução e dos demais.
 
@@ -660,6 +698,7 @@ Após a inicialização, a API estará disponível em `http://localhost:8080`. A
 | Produtos | http://localhost:8080/produtos |
 | Vendas | http://localhost:8080/vendas |
 | Balanço do mês | http://localhost:8080/balanco |
+| Ocupação das salas | http://localhost:8080/relatorios/ocupacao |
 | Documentação Swagger | http://localhost:8080/swagger-ui.html |
 | Console do banco H2 | http://localhost:8080/h2-console |
 
@@ -680,7 +719,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Concluída |
 | 6.5 | Banco PostgreSQL com versionamento de esquema (Flyway) e perfis de execução | Concluída |
 | 6.6 | Empacotamento com Docker e Docker Compose, validado no CI com teste de fumaça | Concluída |
-| 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades | Planejada |
+| 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades, além do ranking de produtos mais vendidos | Concluída |
 
 ## Autor
 

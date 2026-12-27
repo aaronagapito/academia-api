@@ -384,3 +384,34 @@ Content-Type: application/json
 ### Desativar usuário (administrador)
 DELETE http://localhost:8080/usuarios/3
 Authorization: Basic admin:admin123
+
+
+### ============================ RELATÓRIOS (administrador) ============================
+
+### Ocupação das salas no mês atual
+GET http://localhost:8080/relatorios/ocupacao
+Authorization: Basic admin:admin123
+
+### Ocupação das salas em um mês específico
+GET http://localhost:8080/relatorios/ocupacao?mes=2026-12
+Authorization: Basic admin:admin123
+
+### Receita dos agendamentos por modalidade
+GET http://localhost:8080/relatorios/receita-por-modalidade
+Authorization: Basic admin:admin123
+
+### Comparação diária x mensalidade
+GET http://localhost:8080/relatorios/planos
+Authorization: Basic admin:admin123
+
+### Os 5 produtos mais vendidos do mês
+GET http://localhost:8080/relatorios/produtos-mais-vendidos?limite=5
+Authorization: Basic admin:admin123
+
+### Limite inválido (deve responder 400)
+GET http://localhost:8080/relatorios/produtos-mais-vendidos?limite=100
+Authorization: Basic admin:admin123
+
+### Funcionário tentando ver relatório (deve responder 403)
+GET http://localhost:8080/relatorios/planos
+Authorization: Basic recepcao:recepcao123
