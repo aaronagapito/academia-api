@@ -62,6 +62,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
+		<!-- Endpoint de saúde da aplicação (/actuator/health), usado pelo Docker e pelo CI -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
 		<!-- Documentação interativa da API (Swagger UI) -->
 		<dependency>
 			<groupId>org.springdoc</groupId>

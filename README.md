@@ -4,7 +4,7 @@
 
 API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 com Spring Boot. O projeto cobre o cadastro de clientes, as salas de atividades, a grade de aulas, os agendamentos, as vendas da lanchonete e da loja e o controle financeiro, com balanço mensal.
 
-**Status:** em desenvolvimento. As funcionalidades de negócio (Etapas 1 a 5) estão concluídas, e a Etapa 6 (infraestrutura e qualidade) está em andamento. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
+**Status:** em desenvolvimento. As funcionalidades de negócio (Etapas 1 a 5) e a infraestrutura (Etapa 6: documentação, testes, integração contínua, segurança, PostgreSQL e Docker) estão concluídas. As próximas etapas estão descritas na seção [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento).
 
 ---
 
@@ -22,9 +22,10 @@ API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 
 10. [Decisões técnicas](#decisões-técnicas)
 11. [Testes automatizados](#testes-automatizados)
 12. [Banco de dados e perfis de execução](#banco-de-dados-e-perfis-de-execução)
-13. [Como executar](#como-executar)
-14. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
-15. [Autor](#autor)
+13. [Executando com Docker](#executando-com-docker)
+14. [Como executar](#como-executar)
+15. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
+16. [Autor](#autor)
 
 ---
 
@@ -55,6 +56,8 @@ Este projeto é a evolução de um sistema desenvolvido na disciplina de Program
 | Documentação | springdoc-openapi (OpenAPI 3 e Swagger UI) |
 | Testes | JUnit 5, AssertJ, MockMvc |
 | Integração contínua | GitHub Actions |
+| Contêineres | Docker e Docker Compose |
+| Monitoramento | Spring Boot Actuator (verificação de saúde) |
 | Build e dependências | Maven, com Maven Wrapper incluído no repositório |
 | Versionamento | Git e GitHub |
 
@@ -543,6 +546,10 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Senhas com BCrypt.** As senhas são armazenadas como hash BCrypt, um algoritmo projetado para ser lento e dificultar ataques de força bruta. Nem o hash é exposto pela API.
 
+**Imagem Docker em duas etapas.** O JDK e o Maven são necessários apenas para compilar. A imagem final contém somente o JRE e o `.jar`, o que reduz o tamanho e a superfície de ataque. As dependências são baixadas em uma camada separada do código, de modo que alterações no código não obrigam a baixar tudo novamente. A aplicação roda com um usuário comum, e não como `root`.
+
+**Verificação de saúde pública.** O Actuator expõe apenas `/actuator/health`, sem detalhes internos. O endpoint é usado pelo teste de fumaça do CI e permite que orquestradores e servidores saibam se a API está no ar sem precisar de credenciais.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Esquema versionado com Flyway.** As tabelas são definidas em scripts SQL numerados, em vez de geradas pelo Hibernate. Assim, a estrutura do banco tem histórico, é revisada no pull request como qualquer código e evolui em produção de forma controlada, sem alterações automáticas.
@@ -553,7 +560,7 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 ## Testes automatizados
 
-O projeto possui 65 testes, organizados em dois níveis:
+O projeto possui 66 testes, organizados em dois níveis:
 
 | Nível | Classes | O que verificam |
 |---|---|---|
@@ -572,7 +579,7 @@ mvnw.cmd test
 
 ### Integração contínua
 
-A cada `push` ou pull request na branch `main`, o GitHub Actions compila o projeto e executa todos os testes em um ambiente limpo (Ubuntu com Java 17), conforme o arquivo [`.github/workflows/ci.yml`](.github/workflows/ci.yml). A suíte roda duas vezes, em paralelo: uma com o H2, como no desenvolvimento, e outra com um **PostgreSQL 17 real**, como em produção, o que valida as migrations e as consultas no banco definitivo. O selo no topo deste documento indica o resultado da execução mais recente. Alterações que quebrem alguma regra de negócio são identificadas antes de serem incorporadas à branch principal.
+A cada `push` ou pull request na branch `main`, o GitHub Actions compila o projeto e executa todos os testes em um ambiente limpo (Ubuntu com Java 17), conforme o arquivo [`.github/workflows/ci.yml`](.github/workflows/ci.yml). A suíte roda duas vezes, em paralelo: uma com o H2, como no desenvolvimento, e outra com um **PostgreSQL 17 real**, como em produção, o que valida as migrations e as consultas no banco definitivo. Um terceiro job monta a imagem Docker, sobe o `docker compose` completo e executa um teste de fumaça com requisições reais na API em contêiner (autenticação, permissões e consulta ao banco). O selo no topo deste documento indica o resultado da execução mais recente. Alterações que quebrem alguma regra de negócio são identificadas antes de serem incorporadas à branch principal.
 
 ## Banco de dados e perfis de execução
 
@@ -603,6 +610,28 @@ export ACADEMIA_ADMIN_SENHA=********   # senha do administrador criado no primei
 ```
 
 No perfil `prod`, nenhuma credencial fica no código: os dados do banco e a senha inicial do administrador vêm do ambiente, e a aplicação não inicia sem eles.
+
+## Executando com Docker
+
+Com o [Docker](https://docs.docker.com/get-docker/) instalado, a API e o banco PostgreSQL sobem com um único comando, sem instalar Java, Maven ou PostgreSQL:
+
+```bash
+git clone https://github.com/aaronagapito/academia-api.git
+cd academia-api
+docker compose up --build
+```
+
+A API fica disponível em `http://localhost:8080`, com os usuários de demonstração. Para desligar, use `docker compose down` (os dados do banco são mantidos em um volume; `docker compose down -v` os apaga).
+
+| Arquivo | Função |
+|---|---|
+| [`Dockerfile`](Dockerfile) | Monta a imagem em duas etapas: compila com o JDK e gera uma imagem final apenas com o JRE e o `.jar`, executada por um usuário sem privilégios de administrador |
+| [`docker-compose.yml`](docker-compose.yml) | Sobe o PostgreSQL 17 e a API; a API só inicia quando o banco responde à verificação de saúde |
+| [`.env.example`](.env.example) | Modelo das variáveis de ambiente (perfis, credenciais do banco e senha do administrador) |
+
+Por padrão, o compose usa os perfis `prod,demo`, com dados de demonstração para facilitar a avaliação. Para subir o sistema vazio, como em produção, copie o `.env.example` para `.env`, defina `SPRING_PROFILES_ACTIVE=prod` e troque as senhas. O arquivo `.env` está no `.gitignore`.
+
+O estado da aplicação pode ser consultado, sem autenticação, em `http://localhost:8080/actuator/health`.
 
 ## Como executar
 
@@ -650,7 +679,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 6.3 | Integração contínua com GitHub Actions | Concluída |
 | 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Concluída |
 | 6.5 | Banco PostgreSQL com versionamento de esquema (Flyway) e perfis de execução | Concluída |
-| 6.6 | Empacotamento com Docker | Planejada |
+| 6.6 | Empacotamento com Docker e Docker Compose, validado no CI com teste de fumaça | Concluída |
 | 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades | Planejada |
 
 ## Autor

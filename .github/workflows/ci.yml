@@ -75,3 +75,47 @@ jobs:
 
       - name: Executar os testes com PostgreSQL
         run: ./mvnw -B verify
+
+  docker:
+    name: Testar a imagem Docker (compose)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Subir a API e o PostgreSQL com docker compose
+        run: docker compose up -d --build
+
+      - name: Esperar a API ficar no ar
+        run: |
+          for tentativa in $(seq 1 60); do
+            if curl -s http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "API no ar após $tentativa tentativa(s)"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "A API não ficou no ar a tempo"
+          exit 1
+
+      - name: Teste de fumaça (requisições reais na API em contêiner)
+        run: |
+          set -e
+          # Sem login: 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/clientes)" = "401"
+          # Administrador lista as salas criadas pela migration
+          curl -s -f -u admin:admin123 http://localhost:8080/salas | grep -q "Spinning"
+          # Funcionário não acessa o balanço: 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u recepcao:recepcao123 http://localhost:8080/balanco)" = "403"
+          # Administrador gera o balanço do mês
+          curl -s -f -u admin:admin123 http://localhost:8080/balanco | grep -q "situacao"
+          echo "Todos os testes de fumaça passaram"
+
+      - name: Mostrar os logs em caso de falha
+        if: failure()
+        run: docker compose logs
+
+      - name: Desligar os contêineres
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,40 @@
+# Sobe a Academia API com um banco PostgreSQL, com um único comando:
+#   docker compose up --build
+#
+# Por padrão, usa o perfil de produção com os dados de demonstração
+# (usuários admin/admin123 e recepcao/recepcao123), para facilitar a avaliação.
+# Os valores podem ser trocados em um arquivo .env (veja .env.example).
+
+services:
+  db:
+    image: postgres:17
+    container_name: academia-db
+    environment:
+      POSTGRES_DB: ${DB_NOME:-academia}
+      POSTGRES_USER: ${DB_USUARIO:-academia}
+      POSTGRES_PASSWORD: ${DB_SENHA:-academia}
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USUARIO:-academia} -d ${DB_NOME:-academia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: academia-api
+    depends_on:
+      db:
+        condition: service_healthy   # só liga a API quando o banco estiver pronto
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod,demo}
+      DB_URL: jdbc:postgresql://db:5432/${DB_NOME:-academia}
+      DB_USUARIO: ${DB_USUARIO:-academia}
+      DB_SENHA: ${DB_SENHA:-academia}
+      ACADEMIA_ADMIN_SENHA: ${ACADEMIA_ADMIN_SENHA:-admin123}
+    ports:
+      - "8080:8080"
+
+volumes:
+  dados-postgres:   # mantém os dados do banco entre um "up" e outro
