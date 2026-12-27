@@ -16,13 +16,14 @@ API REST para gestão de uma academia de pequeno porte, desenvolvida em Java 17 
 4. [Arquitetura](#arquitetura)
 5. [Modelo de dados](#modelo-de-dados)
 6. [Regras de negócio](#regras-de-negócio)
-7. [Endpoints](#endpoints)
-8. [Tratamento de erros](#tratamento-de-erros)
-9. [Decisões técnicas](#decisões-técnicas)
-10. [Testes automatizados](#testes-automatizados)
-11. [Como executar](#como-executar)
-12. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
-13. [Autor](#autor)
+7. [Autenticação e perfis de acesso](#autenticação-e-perfis-de-acesso)
+8. [Endpoints](#endpoints)
+9. [Tratamento de erros](#tratamento-de-erros)
+10. [Decisões técnicas](#decisões-técnicas)
+11. [Testes automatizados](#testes-automatizados)
+12. [Como executar](#como-executar)
+13. [Roteiro de desenvolvimento](#roteiro-de-desenvolvimento)
+14. [Autor](#autor)
 
 ---
 
@@ -46,6 +47,7 @@ Este projeto é a evolução de um sistema desenvolvido na disciplina de Program
 |---|---|
 | Linguagem | Java 17 |
 | Framework | Spring Boot (Spring Web MVC, Spring Data JPA, Bean Validation) |
+| Segurança | Spring Security (HTTP Basic, BCrypt, controle de acesso por perfil) |
 | Persistência | JPA / Hibernate |
 | Banco de dados | H2 em memória (ambiente de desenvolvimento) |
 | Documentação | springdoc-openapi (OpenAPI 3 e Swagger UI) |
@@ -222,12 +224,51 @@ Produto 1 ──── N ItemVenda N ──────────── 1 Vend
 | RN31 | Ao repor o estoque, o custo da compra pode ser informado; nesse caso, ele é lançado automaticamente como despesa de `COMPRA_ESTOQUE`. |
 | RN32 | No balanço, o pagamento de um agendamento é contabilizado no mês da confirmação, e o reembolso é descontado no mês do cancelamento. Vendas canceladas não geram receita. |
 | RN33 | Receitas de agendamentos e vendas não são duplicadas em lançamentos: o balanço as calcula diretamente a partir dos próprios registros. |
+| RN34 | Despesas, balanço, gestão de usuários, capacidade das salas e cadastro e reposição de produtos são restritos ao perfil administrador. |
+| RN35 | O login de cada usuário é único. Usuários não são excluídos, e sim desativados; um usuário desativado não consegue se autenticar. |
+| RN36 | A troca de senha exige a senha atual. O administrador não pode desativar o próprio usuário. |
+
+## Autenticação e perfis de acesso
+
+Todas as requisições exigem usuário e senha, enviados pelo esquema HTTP Basic. A única exceção é a documentação (Swagger). As senhas são armazenadas apenas como hash BCrypt.
+
+O sistema possui dois perfis, conforme a especificação original da academia:
+
+| Funcionalidade | Funcionário | Administrador |
+|---|:---:|:---:|
+| Clientes, aulas, agendamentos e vendas | Sim | Sim |
+| Consulta de salas e produtos | Sim | Sim |
+| Registro de mensalidades e consulta de pendências | Sim | Sim |
+| Ver o próprio perfil e trocar a própria senha | Sim | Sim |
+| Cadastro, alteração e reposição de produtos | Não | Sim |
+| Alteração da capacidade das salas | Não | Sim |
+| Despesas, lançamentos e balanço mensal | Não | Sim |
+| Gestão de usuários | Não | Sim |
+
+Requisições sem credenciais ou com senha incorreta recebem `401 Unauthorized`; requisições de um perfil sem permissão recebem `403 Forbidden`. Ambas seguem o mesmo formato JSON de erro do restante da API.
+
+**Usuários de demonstração**, criados automaticamente ao iniciar a aplicação:
+
+| Perfil | Usuário | Senha |
+|---|---|---|
+| Administrador | `admin` | `admin123` |
+| Funcionário | `recepcao` | `recepcao123` |
+
+Essas credenciais existem apenas para avaliação do projeto e devem ser substituídas em qualquer ambiente real.
+
+| Método | Endpoint | Descrição | Respostas |
+|---|---|---|---|
+| `GET` | `/usuarios/me` | Retorna o usuário autenticado | `200`, `401` |
+| `PATCH` | `/usuarios/me/senha` | Troca a própria senha (exige a senha atual) | `204`, `400`, `401` |
+| `GET` | `/usuarios` | Lista os usuários (administrador) | `200`, `403` |
+| `POST` | `/usuarios` | Cadastra um usuário (administrador) | `201`, `400`, `403` |
+| `DELETE` | `/usuarios/{id}` | Desativa um usuário (administrador) | `204`, `400`, `403`, `404` |
 
 ## Endpoints
 
 URL base: `http://localhost:8080`
 
-A documentação interativa, gerada automaticamente a partir do código, fica disponível em **http://localhost:8080/swagger-ui.html** com a aplicação em execução. Nela é possível consultar todos os endpoints, os formatos de entrada e saída e executar requisições diretamente pelo navegador. A especificação OpenAPI em JSON está em `http://localhost:8080/v3/api-docs`.
+A documentação interativa, gerada automaticamente a partir do código, fica disponível em **http://localhost:8080/swagger-ui.html** com a aplicação em execução. Nela é possível consultar todos os endpoints, os formatos de entrada e saída e executar requisições diretamente pelo navegador, após informar um dos usuários de demonstração no botão **Authorize**. A especificação OpenAPI em JSON está em `http://localhost:8080/v3/api-docs`.
 
 | Método | Rota | Descrição | Respostas |
 |---|---|---|---|
@@ -494,18 +535,24 @@ Exemplo de resposta para recurso inexistente (`404 Not Found`):
 
 **Testes em duas camadas.** As regras de negócio que vivem nas entidades são testadas isoladamente, o que torna esses testes rápidos e precisos. Os testes de integração percorrem o caminho completo de uma requisição (controller, service, repository e banco) e confirmam o comportamento observado por quem consome a API.
 
+**Autorização centralizada.** As permissões por perfil ficam em um único lugar (`SecurityConfig`), declaradas por rota e método HTTP. Os controllers e services não precisam verificar o perfil do usuário, e uma leitura do arquivo basta para conhecer todas as regras de acesso.
+
+**HTTP Basic e API sem sessão.** A API não mantém sessão no servidor: cada requisição envia as credenciais. É um esquema simples, suportado nativamente pelo Swagger e por clientes HTTP, e adequado ao escopo atual. A evolução natural para um front-end próprio seria a emissão de tokens (JWT).
+
+**Senhas com BCrypt.** As senhas são armazenadas como hash BCrypt, um algoritmo projetado para ser lento e dificultar ataques de força bruta. Nem o hash é exposto pela API.
+
 **Salas como dado fixo.** As modalidades são representadas por um `enum` e as salas são criadas na inicialização. Isso impede, pela própria estrutura do sistema, o cadastro de salas que não existem na academia.
 
 **Banco H2 em memória.** Nesta etapa, o H2 permite executar o projeto sem nenhuma instalação adicional. A migração para PostgreSQL está prevista no roteiro.
 
 ## Testes automatizados
 
-O projeto possui 53 testes, organizados em dois níveis:
+O projeto possui 65 testes, organizados em dois níveis:
 
 | Nível | Classes | O que verificam |
 |---|---|---|
 | Unidade | `AgendamentoTest`, `AulaTest`, `ProdutoTest`, `VendaTest` | As regras implementadas nas entidades, sem Spring e sem banco: cálculo de reembolso (incluindo o limite exato de 3 dias), transições de status, sobreposição de horários, controle de estoque e preço congelado na venda. |
-| Integração | `ClienteApiTest`, `AulaApiTest`, `AgendamentoApiTest`, `VendaApiTest`, `FinanceiroApiTest` | Os endpoints com a aplicação completa e o banco H2, por meio do MockMvc: códigos HTTP, mensagens de erro, validações, atomicidade da venda e reflexo das operações no balanço mensal. |
+| Integração | `ClienteApiTest`, `AulaApiTest`, `AgendamentoApiTest`, `VendaApiTest`, `FinanceiroApiTest`, `SegurancaApiTest` | Os endpoints com a aplicação completa e o banco H2, por meio do MockMvc e das regras de segurança: códigos HTTP, mensagens de erro, validações, atomicidade da venda, reflexo das operações no balanço mensal, autenticação e permissões de cada perfil. |
 
 Os testes de integração criam os próprios dados (clientes com CPF único e aulas em dias distintos), de modo que cada teste é independente da ordem de execução e dos demais.
 
@@ -537,7 +584,7 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: três clientes, as quatro salas, quatro aulas marcadas para o dia seguinte, dois agendamentos (um confirmado e um preliminar), sete produtos (um deles abaixo do estoque mínimo), uma venda, a mensalidade de uma cliente e três despesas fixas do mês atual.
+Após a inicialização, a API estará disponível em `http://localhost:8080`. Ao iniciar, a aplicação carrega dados fictícios para demonstração: os dois usuários descritos em [Autenticação e perfis de acesso](#autenticação-e-perfis-de-acesso), três clientes, as quatro salas, quatro aulas marcadas para o dia seguinte, dois agendamentos (um confirmado e um preliminar), sete produtos (um deles abaixo do estoque mínimo), uma venda, a mensalidade de uma cliente e três despesas fixas do mês atual.
 
 | Recurso | Endereço |
 |---|---|
@@ -565,7 +612,7 @@ Para acessar o console do H2, utilize a JDBC URL `jdbc:h2:mem:academia`, o usuá
 | 6.1 | Documentação interativa da API com Swagger/OpenAPI | Concluída |
 | 6.2 | Testes automatizados das regras de negócio e dos endpoints | Concluída |
 | 6.3 | Integração contínua com GitHub Actions | Concluída |
-| 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Planejada |
+| 6.4 | Autenticação com perfis de funcionário e administrador (despesas e balanço restritos ao administrador) | Concluída |
 | 6.5 | Banco PostgreSQL com versionamento de esquema | Planejada |
 | 6.6 | Empacotamento com Docker | Planejada |
 | 7 | Relatórios gerenciais: ocupação das salas, receita por modalidade e comparação entre diárias e mensalidades | Planejada |

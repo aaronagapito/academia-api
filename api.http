@@ -1,13 +1,18 @@
 ### Testes rápidos da API (no VS Code, instale a extensão "REST Client" e clique em "Send Request")
+### Todas as requisições usam o administrador de demonstração (admin / admin123).
+### Para testar como funcionário, troque por: Authorization: Basic recepcao:recepcao123
 
 ### Listar clientes ativos
 GET http://localhost:8080/clientes
+Authorization: Basic admin:admin123
 
 ### Buscar um cliente pelo id
 GET http://localhost:8080/clientes/1
+Authorization: Basic admin:admin123
 
 ### Cadastrar cliente
 POST http://localhost:8080/clientes
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -20,6 +25,7 @@ Content-Type: application/json
 
 ### Cadastrar com erro de validação (deve responder 400)
 POST http://localhost:8080/clientes
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -31,6 +37,7 @@ Content-Type: application/json
 
 ### Alterar cliente
 PUT http://localhost:8080/clientes/2
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -43,20 +50,25 @@ Content-Type: application/json
 
 ### Desativar cliente
 DELETE http://localhost:8080/clientes/3
+Authorization: Basic admin:admin123
 
 ### Buscar cliente que não existe (deve responder 404)
 GET http://localhost:8080/clientes/999
+Authorization: Basic admin:admin123
 
 ### =========================== SALAS ===========================
 
 ### Listar as 4 salas
 GET http://localhost:8080/salas
+Authorization: Basic admin:admin123
 
 ### Buscar uma sala
 GET http://localhost:8080/salas/4
+Authorization: Basic admin:admin123
 
 ### Alterar a capacidade da sala de Pilates
 PATCH http://localhost:8080/salas/4/capacidade
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -68,18 +80,23 @@ Content-Type: application/json
 
 ### Grade de aulas dos próximos 7 dias
 GET http://localhost:8080/aulas
+Authorization: Basic admin:admin123
 
 ### Aulas de um dia específico
 GET http://localhost:8080/aulas?data=2026-12-20
+Authorization: Basic admin:admin123
 
 ### Aulas de uma sala (4 = Pilates)
 GET http://localhost:8080/aulas?salaId=4
+Authorization: Basic admin:admin123
 
 ### Buscar uma aula
 GET http://localhost:8080/aulas/1
+Authorization: Basic admin:admin123
 
 ### Marcar uma aula
 POST http://localhost:8080/aulas
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -91,6 +108,7 @@ Content-Type: application/json
 
 ### Marcar uma aula com conflito de horário (deve responder 400)
 POST http://localhost:8080/aulas
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -102,6 +120,7 @@ Content-Type: application/json
 
 ### Alterar uma aula
 PUT http://localhost:8080/aulas/1
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -113,20 +132,25 @@ Content-Type: application/json
 
 ### Cancelar uma aula
 DELETE http://localhost:8080/aulas/2
+Authorization: Basic admin:admin123
 
 ### ======================== AGENDAMENTOS ========================
 
 ### Listar todos os agendamentos
 GET http://localhost:8080/agendamentos
+Authorization: Basic admin:admin123
 
 ### Agendamentos de um cliente
 GET http://localhost:8080/agendamentos?clienteId=2
+Authorization: Basic admin:admin123
 
 ### Agendamentos de uma aula
 GET http://localhost:8080/agendamentos?aulaId=1
+Authorization: Basic admin:admin123
 
 ### Criar agendamento (fica PRELIMINAR e já ocupa a vaga)
 POST http://localhost:8080/agendamentos
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -136,23 +160,29 @@ Content-Type: application/json
 
 ### Confirmar agendamento (registra o pagamento: diária = R$ 30,00; mensal = R$ 0,00)
 PATCH http://localhost:8080/agendamentos/2/confirmar
+Authorization: Basic admin:admin123
 
 ### Cancelar agendamento (reembolso de 50% se confirmado e com 3 dias ou mais de antecedência)
 PATCH http://localhost:8080/agendamentos/2/cancelar
+Authorization: Basic admin:admin123
 
 ### ===================== PRODUTOS (LANCHONETE E LOJA) =====================
 
 ### Listar todos os produtos ativos
 GET http://localhost:8080/produtos
+Authorization: Basic admin:admin123
 
 ### Só os produtos da lanchonete
 GET http://localhost:8080/produtos?setor=LANCHONETE
+Authorization: Basic admin:admin123
 
 ### Alerta de reposição: produtos abaixo do estoque mínimo
 GET http://localhost:8080/produtos?abaixoDoMinimo=true
+Authorization: Basic admin:admin123
 
 ### Cadastrar produto
 POST http://localhost:8080/produtos
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -165,6 +195,7 @@ Content-Type: application/json
 
 ### Alterar preço (o estoque não muda por aqui)
 PUT http://localhost:8080/produtos/3
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -176,6 +207,7 @@ Content-Type: application/json
 
 ### Repor estoque (chegaram 20 sucos)
 PATCH http://localhost:8080/produtos/4/reposicao
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -184,17 +216,21 @@ Content-Type: application/json
 
 ### Desativar produto
 DELETE http://localhost:8080/produtos/7
+Authorization: Basic admin:admin123
 
 ### ============================ VENDAS ============================
 
 ### Listar vendas
 GET http://localhost:8080/vendas
+Authorization: Basic admin:admin123
 
 ### Vendas de um dia
 GET http://localhost:8080/vendas?data=2026-12-19
+Authorization: Basic admin:admin123
 
 ### Registrar venda para um cliente cadastrado
 POST http://localhost:8080/vendas
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -208,6 +244,7 @@ Content-Type: application/json
 
 ### Registrar venda sem cliente (turista)
 POST http://localhost:8080/vendas
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -219,6 +256,7 @@ Content-Type: application/json
 
 ### Venda com estoque insuficiente (deve responder 400 e não alterar nada)
 POST http://localhost:8080/vendas
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -231,23 +269,29 @@ Content-Type: application/json
 
 ### Cancelar venda (devolve os produtos ao estoque)
 PATCH http://localhost:8080/vendas/1/cancelar
+Authorization: Basic admin:admin123
 
 ### ============================ FINANCEIRO ============================
 
 ### Balanço do mês atual
 GET http://localhost:8080/balanco
+Authorization: Basic admin:admin123
 
 ### Balanço de um mês específico
 GET http://localhost:8080/balanco?mes=2026-12
+Authorization: Basic admin:admin123
 
 ### Lançamentos do mês atual
 GET http://localhost:8080/lancamentos
+Authorization: Basic admin:admin123
 
 ### Só as despesas de um mês
 GET http://localhost:8080/lancamentos?mes=2026-12&tipo=DESPESA
+Authorization: Basic admin:admin123
 
 ### Registrar despesa (use a data de hoje)
 POST http://localhost:8080/lancamentos
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -259,6 +303,7 @@ Content-Type: application/json
 
 ### Registrar outra receita
 POST http://localhost:8080/lancamentos
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -270,9 +315,11 @@ Content-Type: application/json
 
 ### Excluir lançamento feito por engano (só no mês atual)
 DELETE http://localhost:8080/lancamentos/5
+Authorization: Basic admin:admin123
 
 ### Pagar mensalidade (cliente do plano MENSAL)
 POST http://localhost:8080/mensalidades
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
@@ -282,12 +329,58 @@ Content-Type: application/json
 
 ### Clientes mensais que ainda não pagaram o mês
 GET http://localhost:8080/mensalidades/pendentes?mes=2026-12
+Authorization: Basic admin:admin123
 
 ### Repor estoque lançando o custo da compra como despesa
 PATCH http://localhost:8080/produtos/4/reposicao
+Authorization: Basic admin:admin123
 Content-Type: application/json
 
 {
   "quantidade": 20,
   "custoTotal": 90.00
 }
+
+
+### ============================ USUÁRIOS ============================
+
+### Dados do usuário logado
+GET http://localhost:8080/usuarios/me
+Authorization: Basic recepcao:recepcao123
+
+### Funcionário tentando ver o balanço (deve responder 403)
+GET http://localhost:8080/balanco
+Authorization: Basic recepcao:recepcao123
+
+### Sem login (deve responder 401)
+GET http://localhost:8080/clientes
+
+### Listar usuários (administrador)
+GET http://localhost:8080/usuarios
+Authorization: Basic admin:admin123
+
+### Cadastrar funcionário (administrador)
+POST http://localhost:8080/usuarios
+Authorization: Basic admin:admin123
+Content-Type: application/json
+
+{
+  "nome": "Joana Recepção",
+  "login": "joana",
+  "senha": "joana123",
+  "perfil": "FUNCIONARIO"
+}
+
+### Trocar a própria senha
+PATCH http://localhost:8080/usuarios/me/senha
+Authorization: Basic recepcao:recepcao123
+Content-Type: application/json
+
+{
+  "senhaAtual": "recepcao123",
+  "novaSenha": "nova12345"
+}
+
+### Desativar usuário (administrador)
+DELETE http://localhost:8080/usuarios/3
+Authorization: Basic admin:admin123
